@@ -1,5 +1,7 @@
 """Retrieve source documents and keep the original bytes next to the extracted text."""
 import hashlib
+import http.client
+import io
 import ipaddress
 import json
 import os
@@ -14,6 +16,7 @@ import urllib.request
 from html.parser import HTMLParser
 
 MAX_BYTES = 40 * 1024 * 1024
+TIMEOUT, TRIES, PDF_SECONDS = 40, 3, 90
 UA = "Mozilla/5.0 (compatible; documentary-studio/2.0)"
 ARCHIVE = "https://web.archive.org/web/2id_/"
 
@@ -57,14 +60,42 @@ class _Redirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def download(url, tries=3, wait=1.5):
+def _connect(address, *a, **k):
+    """Connect only to an address that was checked, so that a name cannot change its answer in between."""
+    last = None
+    for *_, sockaddr in socket.getaddrinfo(*address, type=socket.SOCK_STREAM):
+        if not ipaddress.ip_address(sockaddr[0].split("%")[0]).is_global:
+            raise FetchError("Refusing to retrieve a private address")
+        try:
+            return socket.create_connection(sockaddr[:2], *a, **k)
+        except OSError as e:
+            last = e
+    raise last or OSError("no address")
+
+
+def _opener():
+    if os.environ.get("STUDIO_ALLOW_PRIVATE_HOSTS") == "1" or urllib.request.getproxies().keys() & {"http", "https"}:
+        return urllib.request.build_opener(_Redirect)      # through a proxy, the proxy decides what is reachable
+
+    def handler(base, cls, scheme):
+        class Conn(cls):
+            def __init__(self, *a, **k):
+                super().__init__(*a, **k)
+                self._create_connection = _connect
+        return type("Checked", (base,), {f"{scheme}_open": lambda self, req: self.do_open(Conn, req)})
+    return urllib.request.build_opener(
+        _Redirect, handler(urllib.request.HTTPHandler, http.client.HTTPConnection, "http"),
+        handler(urllib.request.HTTPSHandler, http.client.HTTPSConnection, "https"))
+
+
+def download(url, tries=None, wait=1.5):
     check_url(url)
-    opener = urllib.request.build_opener(_Redirect)
+    tries, opener = tries or TRIES, _opener()
     req = urllib.request.Request(urllib.parse.quote(url, safe="%/:=&?~#+!$,;'@()*[]"),
                                  headers={"User-Agent": UA, "Accept": "*/*"})
     for n in range(tries):
         try:
-            with opener.open(req, timeout=40) as r:
+            with opener.open(req, timeout=TIMEOUT) as r:
                 body = r.read(MAX_BYTES + 1)
                 if len(body) > MAX_BYTES:
                     raise FetchError("Document is larger than 40 MB")
@@ -73,7 +104,7 @@ def download(url, tries=3, wait=1.5):
         except urllib.error.HTTPError as e:
             if e.code not in (429, 500, 502, 503, 504) or n == tries - 1:
                 raise FetchError(f"HTTP {e.code} {e.reason}") from None
-        except (urllib.error.URLError, OSError, ValueError) as e:
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
             if n == tries - 1:
                 raise FetchError(f"Could not connect: {getattr(e, 'reason', e)}") from None
         time.sleep(wait * (n + 1))
@@ -116,8 +147,33 @@ class _Text(HTMLParser):
             self.out.append(data)
 
 
+def _pypdf(body):
+    try:
+        import pypdf
+    except ImportError:
+        return "pdf", "", {"note": "Install poppler (pdftotext) to read PDF text"}
+    try:
+        doc, pages, end = pypdf.PdfReader(io.BytesIO(body)), [], time.monotonic() + PDF_SECONDS
+        for x in doc.pages:
+            if time.monotonic() > end:
+                break
+            pages.append(x.extract_text() or "")
+    except Exception as e:          # damaged and encrypted files raise many kinds of error
+        return "pdf", "", {"note": f"This PDF could not be read: {type(e).__name__}"}
+    text = "\f".join(pages)
+    meta = {"pages": len(doc.pages)}
+    if len(pages) < len(doc.pages):
+        meta["note"] = f"Only the first {len(pages)} pages were read. Import the pages you need as a smaller file"
+    return "pdf", text if text.strip() else "", meta
+
+
 def extract(body, content_type, name=""):
     """Return (kind, text, metadata). Text is '' when the document has no readable text layer."""
+    kind, text, meta = _extract(body, content_type, name)
+    return kind, text.replace("\0", ""), json.loads(json.dumps(meta).replace("\\u0000", ""))
+
+
+def _extract(body, content_type, name):
     ct, name = content_type.lower(), name.lower()
     if body[:5] == b"%PDF-" or "pdf" in ct:
         with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
@@ -127,7 +183,7 @@ def extract(body, content_type, name=""):
                 r = subprocess.run(["pdftotext", "-layout", "-enc", "UTF-8", f.name, "-"],
                                    capture_output=True, timeout=180)
             except FileNotFoundError:
-                return "pdf", "", {"note": "Install poppler (pdftotext) to read PDF text"}
+                return _pypdf(body)
             except subprocess.TimeoutExpired:
                 return "pdf", "", {"note": "PDF text extraction timed out"}
         text = r.stdout.decode("utf-8", "replace").removesuffix("\f")

@@ -1,6 +1,5 @@
 import json
 import re
-import sqlite3
 import threading
 import urllib.error
 import urllib.request
@@ -324,7 +323,7 @@ def test_withdraw_keeps_the_record_and_protects_users(flow):
 def test_audit_log_cannot_be_edited(flow):
     flow.research()
     for sql in ("UPDATE log SET actor='x'", "DELETE FROM log"):
-        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+        with pytest.raises(Exception, match="append-only"):
             flow.st.con.execute(sql)
 
 
@@ -522,3 +521,21 @@ def test_embedded_page_data_cannot_break_out(flow):
     st.update(p, "source", "SRC-001", {"title": "</script><img src=x onerror=alert(1)>"}, RD)
     html = export.snapshot(st, p)
     assert "</script><img" not in html and len(re.findall("</script>", html)) == 1
+
+
+def test_a_name_cannot_turn_private_after_the_check(web, monkeypatch):
+    for v in ("STUDIO_ALLOW_PRIVATE_HOSTS", "http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"):
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.setattr(fetch, "check_url", lambda url: None)       # as if the name had looked public a moment ago
+    with pytest.raises(fetch.FetchError, match="private address"):
+        fetch.download(web + "/report", tries=1)
+
+
+def test_pdf_without_pdftotext(monkeypatch):
+    pytest.importorskip("pypdf")
+    from conftest import PDF
+    kind, text, meta = fetch._pypdf(PDF)
+    assert kind == "pdf" and meta["pages"] == 2 and "abolished in 1949" in text.split("\f")[1]
+    assert "could not be read" in fetch._pypdf(b"%PDF-1.4 broken")[2]["note"]
+    monkeypatch.setattr(fetch, "PDF_SECONDS", -1)
+    assert "Only the first 0 pages" in fetch._pypdf(PDF)[2]["note"]

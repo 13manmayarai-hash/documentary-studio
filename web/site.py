@@ -1,0 +1,322 @@
+"""The hosted site. Every request passes three checks here: who is asking, whether this film is theirs, and whether
+the request came from this site's own page."""
+import gzip
+import hashlib
+import json
+import os
+import re
+import secrets
+import sys
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from flask import Flask, Response, g, request
+
+from studio import export, fetch
+from studio.core import StudioError
+from studio.schema import US
+from studio.server import boot, route
+
+from . import accounts, runner, tools
+from .store import WebStudio, database_url
+
+fetch.TIMEOUT, fetch.TRIES = 20, 2          # a hosted function has a time limit
+PART = 3_500_000                            # hosted functions take and return at most 4.5 MB at a time
+MAX_FILE = 40 * 1024 * 1024
+COOKIE = "studio_login"
+ACTIONS = ("record", "fetch", "source", "attest", "gate", "change", "script", "doc", "brief")
+
+app = Flask(__name__, static_folder=None)
+app.config["MAX_CONTENT_LENGTH"] = 4_400_000
+
+
+class Status(Exception):
+    def __init__(self, code, text):
+        self.code, self.text = code, text
+
+
+def studio():
+    if "st" not in g:
+        g.st = WebStudio()
+    return g.st
+
+
+@app.teardown_appcontext
+def close(_):
+    st = g.pop("st", None)
+    if st:
+        st.close()
+
+
+def reply(body, code=200):
+    raw = json.dumps(body, ensure_ascii=False, default=str).encode()
+    r = Response(raw, code, content_type="application/json; charset=utf-8")
+    if len(raw) > 2000 and "gzip" in request.headers.get("Accept-Encoding", ""):
+        r.set_data(gzip.compress(raw, 6))
+        r.headers["Content-Encoding"] = "gzip"
+    if len(r.get_data()) > 4_400_000:
+        raise Status(413, "This is too large to show here. Download the package instead")
+    return r
+
+
+@app.after_request
+def headers(r):
+    r.headers["Cache-Control"] = "no-store"
+    r.headers["X-Content-Type-Options"] = "nosniff"
+    r.headers["X-Frame-Options"] = "DENY"
+    r.headers["Referrer-Policy"] = "no-referrer"
+    r.headers["X-Robots-Tag"] = "noindex"
+    if secure():
+        r.headers["Strict-Transport-Security"] = "max-age=31536000"
+    r.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+    return r
+
+
+@app.errorhandler(Exception)
+def problem(e):
+    code = getattr(e, "code", None)
+    if isinstance(e, Status):
+        return reply({"error": e.text}, e.code)
+    if isinstance(e, StudioError):
+        return reply({"error": str(e)}, 400)
+    if isinstance(e, (ValueError, KeyError, TypeError, IndexError, AttributeError)):
+        return reply({"error": f"Bad request: {e}"}, 400)
+    if isinstance(code, int) and 400 <= code < 500:
+        return reply({"error": "That file is too large" if code == 413 else "Not found"}, code)
+    print(f"error: {type(e).__name__}: {e}", file=sys.stderr)
+    return reply({"error": "Something went wrong. Details are in the site's log"}, 500)
+
+
+def secure():
+    return bool(os.environ.get("VERCEL")) or request.is_secure
+
+
+def visitor():
+    # Vercel sets this header itself. Elsewhere anyone could, so the connection's own address counts.
+    return (request.headers.get("X-Real-Ip") if os.environ.get("VERCEL") else None) or request.remote_addr or "unknown"
+
+
+def same_site():
+    """Only this site's own pages may change anything. Another site cannot add the header or fake the origin."""
+    origin = request.headers.get("Origin")
+    if request.headers.get("X-Studio-Token") != "web" or (origin and urlsplit(origin).netloc != request.host):
+        raise Status(403, "This request did not come from the studio's own page")
+
+
+def user():
+    u = accounts.who(studio(), request.cookies.get(COOKIE))
+    if not u:
+        raise Status(401, "Sign in first")
+    return u
+
+
+def html(name, start):
+    nonce = secrets.token_urlsafe(16)
+    text = export.page(start) if name == "app" else (Path(__file__).parent / name).read_text("utf-8").replace(
+        "/*BOOT*/null", json.dumps(start).replace("<", "\\u003c"))
+    r = Response(text.replace("<script>", f'<script nonce="{nonce}">', 1), content_type="text/html; charset=utf-8")
+    r.headers["Content-Security-Policy"] = (
+        f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; "
+        "form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+    return r
+
+
+def signed_in(token):
+    r = reply({"ok": True})
+    r.set_cookie(COOKIE, token, max_age=accounts.LOGIN_DAYS * 86400, httponly=True, secure=secure(), samesite="Lax")
+    return r
+
+
+# ---------- pages and accounts
+
+@app.get("/")
+def home():
+    if not database_url():
+        return html("login.html", {"mode": "no_database"})
+    u = accounts.who(studio(), request.cookies.get(COOKIE))
+    if not u:
+        owner = studio().one("SELECT 1 AS x FROM users WHERE is_admin=1 AND password IS NOT NULL")
+        return html("login.html", {"mode": "login" if owner else "setup"})
+    return html("app", {"token": "web", "web": {"email": u["email"], "admin": bool(u["is_admin"]), "part": PART,
+                                                "agents": bool(os.environ.get("ANTHROPIC_API_KEY"))}, **boot()})
+
+
+@app.get("/join")
+def join_page():
+    return html("login.html", {"mode": "join"})         # the key stays after the # and never reaches a log
+
+
+@app.get("/setup")
+def setup_page():
+    return html("login.html", {"mode": "setup"})
+
+
+@app.post("/auth/<what>")
+def auth(what):
+    same_site()
+    st, b = studio(), request.get_json()
+    if what == "login":
+        return signed_in(accounts.login(st, b.get("email"), b.get("password"), visitor()))
+    if what == "setup":
+        return signed_in(accounts.setup(st, b.get("code"), b.get("email"), b.get("password") or "", visitor()))
+    if what == "join":
+        accounts.limit(st, f"join:{visitor()}")
+        return signed_in(accounts.join(st, b.get("token"), b.get("password") or ""))
+    if what == "logout":
+        accounts.logout(st, request.cookies.get(COOKIE) or "")
+        r = reply({"ok": True})
+        r.delete_cookie(COOKIE)
+        return r
+    raise Status(404, "Not found")
+
+
+@app.route("/api/people", methods=["GET", "POST"])
+@app.post("/api/people/<uid>/remove")
+def people(uid=None):
+    u, st = user(), studio()
+    if not u["is_admin"]:
+        raise Status(403, "Only the owner manages people")
+    if request.method == "GET":
+        return reply(accounts.members(st))
+    same_site()
+    if uid:
+        return reply(accounts.remove(st, uid))
+    return reply({"link": f"{request.host_url}join#{accounts.make_link(st, request.get_json().get('email'))}"})
+
+
+# ---------- films
+
+def allowed(u, limit):
+    """The owner pays, so only the owner goes above the standard limit."""
+    if not u["is_admin"] and float(limit) > runner.STANDARD:
+        raise Status(403, f"Only the site's owner can set a limit above ${runner.STANDARD}")
+    return limit
+
+
+def mine(u, p):
+    f = studio().one("SELECT user_id FROM films WHERE project=?", p)
+    if not f or not (f["user_id"] == u["id"] or u["is_admin"]):
+        raise Status(404, "There is no such film")
+
+
+@app.route("/api/projects", methods=["GET", "POST"])
+def films():
+    u, st = user(), studio()
+    if request.method == "GET":
+        return reply(st.q("SELECT p.slug,p.title FROM projects p JOIN films f ON f.project=p.slug "
+                          "WHERE f.user_id=? OR ?=1 ORDER BY p.created_at", u["id"], u["is_admin"]))
+    same_site()
+    b = {k: v for k, v in request.get_json().items() if k not in ("slug", "role")}
+    limit = allowed(u, b.pop("limit", None) or runner.STANDARD)
+    with st.tx():
+        slug = f"{re.sub(r'[^a-z0-9]+', '_', str(b.get('title') or 'film').lower()).strip('_')[:40] or 'film'}_{secrets.token_hex(3)}"
+        out = st.create_project(US, slug=slug, **b)
+        st.con.execute("INSERT INTO films VALUES(?,?,?)", (out["slug"], u["id"], runner.STANDARD * 100))
+        runner.set_limit(st, out["slug"], limit)
+    return reply(out)
+
+
+@app.route("/api/projects/<p>", methods=["GET"], defaults={"rest": ""})
+@app.route("/api/projects/<p>/<path:rest>", methods=["GET", "POST"])
+def film(p, rest):
+    u, st, get = user(), studio(), request.method == "GET"
+    mine(u, p)
+    if not get:
+        same_site()
+    path = [x for x in rest.split("/") if x]
+    if get:
+        if not path:
+            return reply(export.view(st.mirror(p), p))
+        if path == ["agents"]:
+            return reply(runner.status(st, p))
+        if path[0] == "part":
+            return take_part(st, u, p, path[1], int(path[2]))
+        if path[0] in ("text", "script"):
+            return reply(route(st, True, ["projects", p, *path], {}, {}))
+        raise Status(404, "Not found")
+    if path[0] == "part":
+        n = int(path[2])
+        if not re.fullmatch(r"[0-9a-zA-Z-]{8,64}", path[1]) or not 0 <= n < MAX_FILE // PART + 1:
+            raise StudioError("That file is too large")
+        clean(st)
+        st.con.execute("INSERT INTO parts(upload,part,body) VALUES(?,?,?) ON CONFLICT (upload,part) DO UPDATE SET "
+                       "body=excluded.body", (key(u, p, path[1]), n, request.get_data()))
+        return reply({"ok": True})
+    b = request.get_json()
+    if not isinstance(b, dict):
+        raise StudioError("Expected a JSON object")
+    if path == ["agents", "start"]:
+        return reply(runner.start(st, p, b.get("role") or "", b.get("note")))
+    if path == ["agents", "stop"]:
+        return reply(runner.stop(st, p))
+    if path == ["agents", "limit"]:
+        return reply(runner.set_limit(st, p, allowed(u, b.get("limit"))))
+    if path == ["download"]:
+        return reply(prepare_download(st, u, p, b.get("source")))
+    if path[0] not in ACTIONS:
+        raise Status(404, "Not found")
+    if path[0] == "source":
+        up, count = key(u, p, str(b["upload"])), int(b["parts"])
+        rows = st.q("SELECT body FROM parts WHERE upload=? ORDER BY part", up)
+        if not rows or len(rows) != count:
+            raise StudioError("The upload was interrupted. Try again")
+        b = {"raw": b"".join(bytes(r["body"]) for r in rows)}
+        st.con.execute("DELETE FROM parts WHERE upload=?", (up,))
+        if len(b["raw"]) > MAX_FILE:
+            raise StudioError("Files can be up to 40 MB")
+    return reply(route(st, False, ["projects", p, *path], b, request.args.to_dict()))
+
+
+# ---------- large files travel in parts
+
+def key(u, p, name):
+    return f"{u['id']}:{p}:{name}"
+
+
+def clean(st):
+    st.con.execute("DELETE FROM parts WHERE created_at < now() - interval '2 hours'")
+
+
+def prepare_download(st, u, p, source):
+    if source:
+        d = st.document(p, st.get(p, "source", source)["id"])
+        if not d:
+            raise StudioError("There is no saved copy")
+        name, body = d["file"].rsplit("/", 1)[-1], st.read_file(p, d["file"])
+    else:
+        name, body = f"{p}.zip", export.package(st.mirror(p), p)
+    clean(st)
+    ref = secrets.token_hex(16)
+    parts = range(0, max(len(body), 1), PART)
+    with st.tx():
+        for n, at in enumerate(parts):
+            st.con.execute("INSERT INTO parts(upload,part,body) VALUES(?,?,?)", (key(u, p, ref), n, body[at:at + PART]))
+    return {"id": ref, "parts": len(parts), "name": name, "sha256": hashlib.sha256(body).hexdigest()}
+
+
+def take_part(st, u, p, ref, n):
+    r = st.one("SELECT body FROM parts WHERE upload=? AND part=?", key(u, p, ref), n)
+    if not r:
+        raise Status(404, "That download has expired. Start it again")
+    return Response(bytes(r["body"]), content_type="application/octet-stream",
+                    headers={"Content-Disposition": "attachment"})
+
+
+# ---------- the agents' endpoint
+
+@app.route("/mcp", methods=["GET", "POST", "DELETE"])
+def mcp():
+    scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+    run = runner.by_token(studio(), token.strip()) if scheme.lower() == "bearer" else None
+    if not run:
+        r = reply({"error": "This key is not valid, or its run has ended"}, 401)
+        r.headers["WWW-Authenticate"] = "Bearer"
+        return r
+    if request.method != "POST":
+        return reply({"error": "Use POST"}, 405)
+    msg = request.get_json(silent=True)
+    if isinstance(msg, list):
+        out = [x for x in (tools.handle(studio(), run, m) for m in msg[:50]) if x] or None
+    else:
+        out = tools.handle(studio(), run, msg)
+    return reply(out) if out else Response(status=202)
