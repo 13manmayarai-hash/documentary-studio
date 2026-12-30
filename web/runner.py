@@ -162,17 +162,23 @@ def default_task(st, p, role):
 def next_role(st, p):
     """Who can work now. None when the film is waiting for the user."""
     stage = st.stage(p)
+    if stage == "RESEARCH" and not st.blockers(p, "RESEARCH")["hard"]:
+        return None
     return {"RESEARCH": RD, "SELF_AUDIT": SA, "FACT_CHECK": FC, "RIGHTS": FC}.get(stage)
 
 
-def start(st, p, role, task=None, auto=0):
-    api = client()
+def may_start(st, p, role):
     if role not in NAMES:
         raise StudioError("Choose which agent should work")
     if role == SA and not st.passed(p, "ANGLE"):
         raise StudioError("Approve the research and choose an angle first")
     if role == FC and not st.passed(p, "SELF_AUDIT"):
         raise StudioError("The writer has to pass the self-audit first")
+
+
+def start(st, p, role, task=None, auto=0):
+    api = client()
+    may_start(st, p, role)
     for r in runs(st, p):
         if not r["settled"]:
             sync(st, r, api, force=True)
@@ -271,20 +277,28 @@ def sync(st, run, api, force=False):
         pass                        # the next look tries again
 
 
-def finish(st, run, report):
-    """The agent hands over. Its key stops working at once, and the next agent starts if one can."""
+def end(st, run, report):
+    """Close a run with its report. Its key stops working at once."""
     if not report.strip():
         raise StudioError("Write a report for the user")
-    p = run["project"]
     done = st.con.execute(f"UPDATE runs SET status='DONE',ended_at=?,report=? WHERE id=? AND status IN {ACTIVE} "
                           "RETURNING id", (now(), report[:20000], run["id"])).fetchone()
     if not done:
         raise StudioError("This run has already ended")
-    st.log(p, run["role"], "run.finish", NAMES[run["role"]])
-    role = {SA: FC, FC: SA}.get(run["role"])
+    st.log(run["project"], run["role"], "run.finish", NAMES[run["role"]])
+
+
+def hands_over(st, p, role):
+    """Can the writer or the checker take the script from the other one now?"""
     gate = {g["gate"]: g["status"] for g in st.gates(p)}
-    ready = (role == FC and st.stage(p) == "FACT_CHECK") or (role == SA and gate["FACT_CHECK"] == "REJECTED")
-    if not ready:
+    return (role == FC and st.stage(p) == "FACT_CHECK") or (role == SA and gate["FACT_CHECK"] == "REJECTED")
+
+
+def finish(st, run, report):
+    """The agent hands over, and the next one starts if it can."""
+    end(st, run, report)
+    p, role = run["project"], {SA: FC, FC: SA}.get(run["role"])
+    if not hands_over(st, p, role):
         return "Handed over. The user decides what happens next. Your work is done: stop here."
     if run["auto"] >= MAX_AUTO:
         _set(st, run["id"], note="Three fact-checks did not settle this script. Read what is unresolved, then decide")
@@ -356,5 +370,5 @@ def status(st, p):
                 p, RD, SA, FC)
     return {"limit": film(st, p)["limit_cents"], "spent": spent(st, p), "log": top, "last": last[0] if last else None,
             "next": next_role(st, p), "stage": st.stage(p),
-            "runs": [{k: r[k] for k in ("id", "role", "status", "started_at", "ended_at", "cents", "report", "note",
+            "runs": [{k: r[k] for k in ("id", "role", "status", "linked", "started_at", "ended_at", "cents", "report", "note",
                                         "auto")} | {"name": NAMES[r["role"]]} for r in reversed(rows)]}

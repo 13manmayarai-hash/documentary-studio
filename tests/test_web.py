@@ -1,10 +1,14 @@
 """The hosted site. Needs a PostgreSQL database that may be emptied: STUDIO_TEST_PG=postgresql://... pytest"""
+import base64
+import hashlib
 import http.server
 import io
 import json
 import os
+import re
 import threading
 import zipfile
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -432,3 +436,203 @@ def test_pooler_address_is_moved_to_a_session():
     assert ":5432/" in session_url("postgres://u:p@aws-0-x.pooler.supabase.com:6543/postgres?pgbouncer=true")
     assert session_url("postgres://u:p@h.neon.tech/db?sslmode=require") == "postgres://u:p@h.neon.tech/db?sslmode=require"
     assert "pgbouncer" not in session_url("postgres://u:p@h:5432/db?pgbouncer=true")
+
+
+# ---------- working from the user's own Claude account
+
+BACK = "https://claude.ai/api/mcp/auth_callback"
+VERIFIER = "v" * 50
+
+
+def challenge(v=VERIFIER):
+    return base64.urlsafe_b64encode(hashlib.sha256(v.encode()).digest()).decode().rstrip("=")
+
+
+class Link:
+    """Claude, connected by one user."""
+    def __init__(self, site, c=None, uri=BACK):
+        self.site, self.c = site, c
+        self.client = site.post("/register", {"redirect_uris": [uri]}, 201, headers={})["client_id"]
+        self.request = {"client_id": self.client, "redirect_uri": uri, "response_type": "code", "state": "s1",
+                        "code_challenge": challenge(), "code_challenge_method": "S256"}
+        self.code = self.allow()
+        self.t = self.token(self.code)
+
+    def allow(self, **k):
+        to = self.site.post("/authorize", {"allow": True, "request": {**self.request, **k}}, c=self.c)["to"]
+        q = parse_qs(urlsplit(to).query)
+        assert q["state"] == ["s1"]
+        return q["code"][0]
+
+    def token(self, code, status=200, **k):
+        f = {"grant_type": "authorization_code", "code": code, "client_id": self.client, "code_verifier": VERIFIER,
+             "redirect_uri": self.request["redirect_uri"], **k}
+        r = self.site.app.test_client().post("/token", data=f)
+        assert r.status_code == status, r.get_data(as_text=True)
+        return r.get_json()
+
+    def call(self, name, /, bad=False, **a):
+        r = self.site.rpc(self.t["access_token"], "tools/call", {"name": name, "arguments": a})["result"]
+        assert r["isError"] == bad, r
+        return r["content"][0]["text"]
+
+    def begin(self, p, **k):
+        return re.search(r"^job: (\S+)$", self.call("begin_work", film=p, **k), re.M)[1]
+
+
+@pytest.fixture
+def plan(site, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    return site
+
+
+def test_claude_finds_the_sign_in(plan):
+    r = plan.app.test_client().post("/mcp", json={})
+    assert r.status_code == 401
+    where = re.search(r'resource_metadata="([^"]+)"', r.headers["WWW-Authenticate"])[1]
+    meta = plan.get(urlsplit(where).path)
+    assert meta["resource"].endswith("/mcp")
+    server = plan.get("/.well-known/oauth-authorization-server")
+    assert server["issuer"] == meta["authorization_servers"][0] and server["code_challenge_methods_supported"] == ["S256"]
+
+
+@pytest.mark.parametrize("uri", ["https://evil.example/cb", "https://claude.ai.evil.example/cb", "http://claude.ai/cb",
+                                 "https://claude.ai@evil.example/cb", "http://localhost@evil.example/cb", "javascript:alert(1)",
+                                 "https://claude.ai:444/cb", "http://localhost.evil.example/cb", "https://evil.example/#claude.ai"])
+def test_only_claude_receives_a_sign_in(plan, uri):
+    plan.post("/register", {"redirect_uris": [uri]}, 400)
+    l = Link(plan)
+    plan.post("/authorize", {"allow": True, "request": {**l.request, "redirect_uri": uri}}, 400)
+
+
+def test_sign_in_cannot_be_forged_or_reused(plan):
+    l = Link(plan)
+    body, sig = l.client.split(".")
+    for k in ({"client_id": body + "." + "0" * 40}, {"client_id": ""}, {"code_challenge_method": "plain"}, {"code_challenge": "x"},
+              {"redirect_uri": "https://claude.ai/other"}):
+        plan.post("/authorize", {"allow": True, "request": {**l.request, **k}}, 400)
+    plan.post("/authorize", {"allow": True, "request": l.request}, 401, c=plan.app.test_client())
+    plan.post("/authorize", {"allow": True, "request": l.request}, 403, headers={})
+    assert "error=access_denied" in plan.post("/authorize", {"allow": False, "request": l.request})["to"]
+    l.token(l.code, 400)                                                # a code works once
+    for k in ({"code_verifier": "w" * 50}, {"client_id": "x"}, {"redirect_uri": "https://claude.ai/other"}):
+        l.token(l.allow(), 400, **k)
+    l.token(l.t["access_token"], 400)                                   # one kind of key is not another
+    plan.rpc(l.t["refresh_token"], "tools/list", code=401)
+    new = l.token("", grant_type="refresh_token", refresh_token=l.t["refresh_token"])
+    plan.rpc(new["access_token"], "tools/list")
+    import psycopg
+    with psycopg.connect(os.environ["DATABASE_URL"]) as con:
+        con.execute("UPDATE studio.oauth SET expires=now() - interval '1 second'")
+    plan.rpc(new["access_token"], "tools/list", code=401)
+    l.token("", 400, grant_type="refresh_token", refresh_token=new["refresh_token"])
+
+
+def test_claude_code_may_use_another_port(plan):
+    l = Link(plan, uri="http://localhost:5000/callback")
+    code = l.allow(redirect_uri="http://localhost:6111/callback")
+    l.token(code, redirect_uri="http://localhost:6111/callback")
+
+
+def test_disconnecting_and_a_new_password_close_the_door(plan):
+    p = plan.film()
+    l = Link(plan)
+    job = l.begin(p)
+    assert plan.get("/api/connection")["connected"]
+    plan.post("/api/connection")
+    assert not plan.get("/api/connection")["connected"]
+    plan.rpc(l.t["access_token"], "tools/list", code=401)
+    assert plan.get(f"/api/projects/{p}/agents")["runs"][0]["status"] == "STOPPED"
+    l = Link(plan)
+    assert "Refused" in l.call("film", bad=True, job=job)
+    plan.post("/auth/setup", {"code": CODE, "email": OWNER, "password": "another password"})
+    plan.rpc(l.t["access_token"], "tools/list", code=401)
+
+
+def test_a_connection_reaches_only_its_own_films(plan):
+    mine = plan.film()
+    c, _ = plan.guest()
+    owner, guest = Link(plan), Link(plan, c)
+    job = owner.begin(mine)
+    assert "No films yet" in guest.call("list_films")
+    guest.call("begin_work", bad=True, film=mine)
+    guest.call("film", bad=True, job=job)
+    guest.call("finish_work", bad=True, job=job, report="x")
+    plan.rpc(job, "tools/list", code=401)                               # a job is no sign-in
+    owner.call("film", job=job)
+
+
+def test_a_film_with_the_users_own_claude(plan):
+    l = Link(plan)
+    names = {t["name"] for t in plan.rpc(l.t["access_token"], "tools/list")["result"]["tools"]}
+    assert {"list_films", "create_film", "begin_work", "finish_work", "add_records"} <= names and "finish" not in names
+    p = json.loads(l.call("create_film", title="Bridge", topic="A bridge", duration_minutes="1",
+                          central_question="Why was it reopened?"))["film"]
+    l.call("begin_work", bad=True, film=p, role=SA)                     # research is not approved
+    job = l.begin(p)
+    assert "Research Director" in l.call("begin_work", film="bridge")   # a new conversation takes over
+    l.call("film", bad=True, job=job)
+    job = l.begin(p)
+    l.call("finish", bad=True, report="x")
+    l.call("add_records", bad=True, records=[])                         # no job, no work
+    site = plan
+
+    def tool(k, n, bad=False, /, **a):
+        text = l.call(n, bad=bad, job=k, **a)
+        try:
+            return json.loads(text)
+        except ValueError:
+            return text
+    site.tool = tool
+    site.research(p, job)
+    l.call("put_script", bad=True, job=job, body="x", note="x")         # the role still limits the tools
+    l.call("decide_gate", bad=True, job=job, gate="RESEARCH", decision="APPROVED")
+    assert "waits for the user's decision: RESEARCH" in l.call("finish_work", job=job, report="Found two accounts.")
+    l.call("film", bad=True, job=job)
+    assert "cannot decide it" in l.call("begin_work", film=p)
+    site.post(f"/api/projects/{p}/gate/RESEARCH", {"decision": "APPROVED", "limitations": "Thin but enough"})
+    site.post(f"/api/projects/{p}/gate/ANGLE", {"decision": "APPROVED", "angle": "ANG-001", "limitations": "Fine"})
+
+    from studio.schema import SELF_AUDIT_SCORES
+    scores = {k: {"score": 7, "evidence": "Cold open"} for k in SELF_AUDIT_SCORES}
+    job = l.begin(p)
+    tool(job, "add_records", kind="loop", records=[{"opening_question": "Why?", "stakes": "Safety", "evidence_ids": ["CLM-002"],
+         "expected_explanation": "Repairs", "revelation": "None", "status": "CLOSED", "resolution": "Never repaired first."}])
+    tool(job, "add_records", kind="asset", records=[{"description": "Calendar graphic", "media_type": "GRAPHIC",
+         "nature": "ILLUSTRATIVE", "on_screen_label": "Illustration"}])
+    tool(job, "put_document", key="story_outline", content="# Outline\n\nCold open [CLM-001], loop [LOOP-001].")
+    tool(job, "put_script", body=SCRIPT, note="first")
+    tool(job, "decide_gate", gate="SELF_AUDIT", decision="APPROVED", limitations="Short", scores=scores)
+    out = l.call("finish_work", job=job, report="Version 1.")
+    assert "must not share a memory" in out and FC in out
+
+    items = None
+    for n in range(3):                                                  # three checks, then the user has to look
+        job = l.begin(p)
+        items = items or [{"sentence_id": s["id"], "verdict": "SUPPORTED", "passages": [
+            {"source_id": "SRC-001" if "CLM-001" in s["claim_ids"] else "SRC-002",
+             "passage": CLOSED if "CLM-001" in s["claim_ids"] else REOPENED}]} if s.get("claim_ids") else
+            {"sentence_id": s["id"], "verdict": "NOT_FACTUAL"} for s in tool(job, "get_script", view="sentences")]
+        tool(job, "audit_sentences", items=items)
+        tool(job, "decide_gate", gate="FACT_CHECK", decision="REJECTED", notes="Again")
+        out = l.call("finish_work", job=job, report="Rejected.")
+        if n < 2:
+            assert SA in out
+            job = l.begin(p)
+            tool(job, "decide_gate", gate="SELF_AUDIT", decision="APPROVED", scores=scores)
+            l.call("finish_work", job=job, report="Checked again.")
+    assert "Three fact-checks" in out
+
+    tool(l.begin(p), "decide_gate", gate="SELF_AUDIT", decision="APPROVED", scores=scores)
+    site.post(f"/api/projects/{p}/agents/stop")                         # stopping needs no API key
+    job = l.begin(p)
+    tool(job, "audit_sentences", items=items)
+    tool(job, "decide_gate", gate="FACT_CHECK", decision="APPROVED")
+    tool(job, "update_record", kind="asset", id="VIS-001", fields={
+        "license": "OWN_WORK", "creator": "The studio", "rights_owner": "The studio", "commercial_use": "YES",
+        "attribution_required": "NO", "verification_status": "CLEARED"})
+    tool(job, "decide_gate", gate="RIGHTS", decision="APPROVED")
+    assert "waits for the user's decision: DELIVERY" in l.call("finish_work", job=job, report="Passed.")
+    site.post(f"/api/projects/{p}/gate/DELIVERY", {"decision": "APPROVED", "limitations": "Accepted"})
+    assert "delivered" in l.call("begin_work", film=p)
+    assert not Claude.calls                                             # nothing went to the paid service

@@ -22,7 +22,7 @@ Research needs open web access. In a Claude Code cloud session with a limited ne
 
 ## Run it as a website
 
-The same studio can run on your own domain, with sign-in. You type a topic, and the agents work from there. It needs a Vercel project, a Postgres database and a Claude API key.
+The same studio can run on your own domain, with sign-in. The films, their evidence and your approvals live on the site. The agents work in one of two ways: in your own Claude account, which counts towards your Claude plan, or started from the site with a Claude API key, which is billed separately. It needs a Vercel project and a Postgres database.
 
 1. In Vercel, import this repository as a new project. It is recognised as a Flask app.
 2. In the project's **Storage** tab, create a Postgres database (Neon, for example) and connect it. Choose the same region as the project's functions (Washington, D.C. unless you changed it), or the site will be slow. This fills in the database settings for you. The tables are made on the first visit.
@@ -30,24 +30,34 @@ The same studio can run on your own domain, with sign-in. You type a topic, and 
 
 | Name | Value |
 |---|---|
-| `ANTHROPIC_API_KEY` | A key from the Claude Console. Without it the site works, but the agents do not start |
+| `ANTHROPIC_API_KEY` | Optional. A key from the Claude Console, only to start agents from the site itself |
 | `SETUP_CODE` | Any 12 or more characters of your own. It creates the owner's account, and resets its password later |
-| `PUBLIC_URL` | The site's address, such as `https://studio.example.com`. The agents use it to reach the site |
+| `PUBLIC_URL` | The site's address, such as `https://studio.example.com`. Only needed with an API key |
 
 4. In **Settings > Domains**, add your domain and create the DNS record Vercel shows.
 5. Open the site and create the owner's account with the setup code. Invite other people from **People**.
 
-Optional: `STUDIO_MODEL` and `STUDIO_EFFORT` change the Claude model and how hard it works.
+### Use your Claude plan
+
+1. In Claude, open **Settings > Connectors** and add a custom connector named Documentary Studio, with the address `https://your-site/mcp`. In Claude Code you can run `claude mcp add --transport http documentary-studio https://your-site/mcp`, then `/mcp` to sign in.
+2. Press **Connect**, sign in to the studio and allow it.
+3. In a conversation with web search on, say "Use Documentary Studio to make a film about ...". Approve each stage on the site, then tell Claude to continue.
+
+The work counts towards your plan's usage limits, and no API key is needed. The writer and the fact-checker should not share a conversation: Claude Code starts a separate agent for the check, and elsewhere Claude asks you to open a new conversation. The site cannot see whether that happened. **Connect Claude** on the site also disconnects it.
+
+### Start agents from the site
+
+With `ANTHROPIC_API_KEY` set, the site has a Start button and the agents run without you. Optional: `STUDIO_MODEL` and `STUDIO_EFFORT` change the Claude model and how hard it works.
 
 What to know before you use it:
 
-- **Cost.** Every film has a spending limit, $25 unless you change it. The agents pause when they reach it, though the last step can go slightly over. Films made by people you invite are paid by your key, and only you can set a limit above $25.
-- **Where things run.** The agents run on Anthropic's hosted agent service, which is in beta. It charges for the time an agent works as well as for tokens and searches, and keeps each run's history in your Claude account until you delete it. The films are in your database.
-- **What the agents can reach.** Web search, and one film. Each run gets its own key, which fixes the film and the role and stops working when the run ends. The agents have no shell and no files.
+- **Cost with an API key.** Every film has a spending limit, $25 unless you change it. The agents pause when they reach it, though the last step can go slightly over. Films made by people you invite are paid by your key, and only you can set a limit above $25.
+- **Where things run.** With an API key, the agents run on Anthropic's hosted agent service, which is in beta. It charges for the time an agent works as well as for tokens and searches, and keeps each run's history in your Claude account until you delete it. The films are in your database.
+- **What the agents can reach.** Web search, and one film. Each run gets its own key, which fixes the film and the role and stops working when the run ends. Agents started from the site have no shell and no files. In your own Claude they also have whatever else that conversation can use.
 - **What the owner can see.** The owner can open every film on the site. Other people see only their own.
 - **Files** can be up to 40 MB each.
 
-To try it on your own computer, install `requirements.txt`, set `DATABASE_URL` and `SETUP_CODE`, and run `python3 app.py`. The agents need a public address, so they start only on a deployed site.
+To try it on your own computer, install `requirements.txt`, set `DATABASE_URL` and `SETUP_CODE`, and run `python3 app.py`. Claude Code on the same computer can connect to it. Agents started with an API key need a public address, so they start only on a deployed site.
 
 ## How a film moves through the studio
 

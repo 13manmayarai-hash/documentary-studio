@@ -170,6 +170,10 @@ TOOLS = {
 }
 
 
+def catalogue(run):
+    return [{"name": n, "description": d, "inputSchema": s} for n, (roles, d, s, _) in TOOLS.items() if run["role"] in roles]
+
+
 def problem(schema, v, at=""):
     """Check arguments against the small part of JSON Schema used above."""
     t, name = schema.get("type"), at or "arguments"
@@ -215,7 +219,7 @@ def call(st, run, name, args):
     return text, isinstance(out, dict) and bool(out.get("error"))
 
 
-def handle(st, run, msg):
+def handle(msg, listed, called, guide=None):
     """One JSON-RPC message. Returns the reply, or None for a notification."""
     if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0" or not isinstance(msg.get("method"), str):
         return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid request"}}
@@ -225,14 +229,15 @@ def handle(st, run, msg):
     if method == "initialize":
         asked = params.get("protocolVersion")
         out = {"protocolVersion": asked if asked in VERSIONS else VERSIONS[0], "capabilities": {"tools": {}},
-               "serverInfo": {"name": "documentary-studio", "version": "2.1"}}
+               "serverInfo": {"name": "documentary-studio", "version": "2.2"}}
+        if guide:
+            out["instructions"] = guide
     elif method == "ping":
         out = {}
     elif method == "tools/list":
-        out = {"tools": [{"name": n, "description": d, "inputSchema": s} for n, (roles, d, s, _) in TOOLS.items()
-                         if run["role"] in roles]}
+        out = {"tools": listed()}
     elif method == "tools/call":
-        text, bad = call(st, run, params.get("name"), params.get("arguments") or {})
+        text, bad = called(params.get("name"), params.get("arguments") or {})
         out = {"content": [{"type": "text", "text": text}], "isError": bad}
     else:
         return {"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32601, "message": f"Unknown method {method}"}}
