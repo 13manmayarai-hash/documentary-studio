@@ -17,7 +17,7 @@ from studio.core import StudioError
 from studio.schema import US
 from studio.server import boot, route
 
-from . import accounts, runner, tools
+from . import accounts, link, runner, tools
 from .store import WebStudio, database_url
 
 fetch.TIMEOUT, fetch.TRIES = 20, 2          # a hosted function has a time limit
@@ -208,11 +208,7 @@ def films():
     same_site()
     b = {k: v for k, v in request.get_json().items() if k not in ("slug", "role")}
     limit = allowed(u, b.pop("limit", None) or runner.STANDARD)
-    with st.tx():
-        slug = f"{re.sub(r'[^a-z0-9]+', '_', str(b.get('title') or 'film').lower()).strip('_')[:40] or 'film'}_{secrets.token_hex(3)}"
-        out = st.create_project(US, slug=slug, **b)
-        st.con.execute("INSERT INTO films VALUES(?,?,?)", (out["slug"], u["id"], runner.STANDARD * 100))
-        runner.set_limit(st, out["slug"], limit)
+    out = link.new_film(st, u, b, limit)
     return reply(out)
 
 
@@ -304,19 +300,88 @@ def take_part(st, u, p, ref, n):
 
 # ---------- the agents' endpoint
 
+def here():
+    """This site's own address, as the visitor sees it."""
+    return f"{'https' if secure() else 'http'}://{request.host}"
+
+
 @app.route("/mcp", methods=["GET", "POST", "DELETE"])
 def mcp():
     scheme, _, token = request.headers.get("Authorization", "").partition(" ")
-    run = runner.by_token(studio(), token.strip()) if scheme.lower() == "bearer" else None
-    if not run:
-        r = reply({"error": "This key is not valid, or its run has ended"}, 401)
-        r.headers["WWW-Authenticate"] = "Bearer"
+    st, token = studio(), token.strip() if scheme.lower() == "bearer" else ""
+    run = runner.by_token(st, token)
+    run = None if run and run["linked"] else run            # a job key is no sign-in
+    u = None if run else link.who(st, token)
+    if not run and not u:
+        r = reply({"error": "Sign in first, or this key's run has ended"}, 401)
+        r.headers["WWW-Authenticate"] = f'Bearer resource_metadata="{here()}/.well-known/oauth-protected-resource"'
         return r
     if request.method != "POST":
         return reply({"error": "Use POST"}, 405)
+    if run:
+        way = (lambda: tools.catalogue(run), lambda n, a: tools.call(st, run, n, a))
+    else:
+        way = (link.catalogue, lambda n, a: link.call(st, u, n, a, here()), link.HELP)
     msg = request.get_json(silent=True)
     if isinstance(msg, list):
-        out = [x for x in (tools.handle(studio(), run, m) for m in msg[:50]) if x] or None
+        out = [x for x in (tools.handle(m, *way) for m in msg[:50]) if x] or None
     else:
-        out = tools.handle(studio(), run, msg)
+        out = tools.handle(msg, *way)
     return reply(out) if out else Response(status=202)
+
+
+# ---------- signing in from Claude (OAuth 2.1 with PKCE)
+
+@app.get("/.well-known/oauth-protected-resource")
+@app.get("/.well-known/oauth-protected-resource/mcp")
+def resource():
+    return reply({"resource": here() + "/mcp", "authorization_servers": [here()], "bearer_methods_supported": ["header"]})
+
+
+@app.get("/.well-known/oauth-authorization-server")
+@app.get("/.well-known/oauth-authorization-server/mcp")
+def server():
+    return reply({"issuer": here(), "authorization_endpoint": here() + "/authorize", "token_endpoint": here() + "/token",
+                  "registration_endpoint": here() + "/register", "response_types_supported": ["code"],
+                  "grant_types_supported": ["authorization_code", "refresh_token"],
+                  "code_challenge_methods_supported": ["S256"], "token_endpoint_auth_methods_supported": ["none"]})
+
+
+@app.errorhandler(link.OAuthError)
+def oauth_problem(e):
+    return reply({"error": e.code, "error_description": e.text}, 400)
+
+
+@app.post("/register")
+def register():
+    return reply(link.register(studio(), request.get_json()), 201)
+
+
+@app.post("/token")
+def token():
+    return reply(link.token(studio(), request.form))
+
+
+@app.route("/authorize", methods=["GET", "POST"])
+def authorize():
+    if request.method == "POST":
+        same_site()
+        u, b = user(), request.get_json()
+        return reply({"to": link.allow(studio(), u["id"], b["request"]) if b.get("allow") is True
+                      else link.deny(studio(), b["request"])})
+    q = request.args.to_dict()
+    try:
+        link.check_request(studio(), q)
+    except (StudioError, ValueError) as e:
+        return html("login.html", {"mode": "bad_request", "why": str(e)})
+    u = accounts.who(studio(), request.cookies.get(COOKIE))
+    return html("login.html", {"mode": "allow", "email": u["email"], "request": q, "app": link.app_name(q["redirect_uri"])} if u else {"mode": "login", "again": True})
+
+
+@app.route("/api/connection", methods=["GET", "POST"])
+def connection():
+    u = user()
+    if request.method == "POST":
+        same_site()
+        return reply(link.disconnect(studio(), u["id"]))
+    return reply({"connected": link.connected(studio(), u["id"]), "url": here() + "/mcp"})

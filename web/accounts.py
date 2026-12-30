@@ -90,6 +90,7 @@ def set_password(st, user_id, pw):
     st.con.execute("UPDATE users SET password=? WHERE id=?", (hash_password(pw), user_id))
     st.con.execute("DELETE FROM logins WHERE user_id=?", (user_id,))
     st.con.execute("DELETE FROM links WHERE user_id=?", (user_id,))
+    st.con.execute("DELETE FROM oauth WHERE user_id=?", (user_id,))
 
 
 def setup(st, code, email, pw, visitor):

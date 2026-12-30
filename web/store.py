@@ -32,6 +32,9 @@ class WebStudio(Studio):
         task TEXT NOT NULL, auto INTEGER NOT NULL, status TEXT NOT NULL, token TEXT NOT NULL UNIQUE, session_id TEXT,
         started_at TEXT NOT NULL, ended_at TEXT, cents INTEGER NOT NULL DEFAULT 0, settled INTEGER NOT NULL DEFAULT 0,
         synced_at TIMESTAMPTZ, report TEXT, note TEXT);
+    ALTER TABLE runs ADD COLUMN IF NOT EXISTS linked INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE IF NOT EXISTS oauth (token TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id)
+        ON DELETE CASCADE, client TEXT NOT NULL, data TEXT, expires TIMESTAMPTZ NOT NULL);
     CREATE UNIQUE INDEX IF NOT EXISTS one_active_run ON runs(project) WHERE status IN ('STARTING','RUNNING','PAUSED');
     CREATE INDEX IF NOT EXISTS retrievals_source ON retrievals(project, source_id);
     CREATE INDEX IF NOT EXISTS log_project ON log(project, id);
