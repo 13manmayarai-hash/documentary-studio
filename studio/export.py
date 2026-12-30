@@ -2,6 +2,7 @@
 import csv
 import io
 import json
+import zipfile
 from pathlib import Path
 
 from . import coverage, lint
@@ -295,6 +296,18 @@ def export(st, p):
     snap = root / "11_DELIVERY" / "dashboard_snapshot.html"
     snap.write_text(snapshot(st, p), encoding="utf-8")
     return {"folder": str(root), "files": len(files) + 1, "stage": st.stage(p)}
+
+
+def package(st, p):
+    """The same folder as one zip file, with the original documents."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for path, text in build(st, p).items():
+            z.writestr(f"{p}/{path}", text)
+        z.writestr(f"{p}/11_DELIVERY/dashboard_snapshot.html", snapshot(st, p))
+        for path in sorted({r["file"] for r in st.q("SELECT file FROM retrievals WHERE project=? AND ok=1", p)}):
+            z.writestr(f"{p}/{path}", st.read_file(p, path))
+    return out.getvalue()
 
 
 def view(st, p):

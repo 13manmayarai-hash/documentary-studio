@@ -20,6 +20,35 @@ python3 -m studio serve
 
 Research needs open web access. In a Claude Code cloud session with a limited network, most archives and news sites are blocked: choose an environment with full network access, or run it on your own computer.
 
+## Run it as a website
+
+The same studio can run on your own domain, with sign-in. You type a topic, and the agents work from there. It needs a Vercel project, a Postgres database and a Claude API key.
+
+1. In Vercel, import this repository as a new project. It is recognised as a Flask app.
+2. In the project's **Storage** tab, create a Postgres database (Neon, for example) and connect it. Choose the same region as the project's functions (Washington, D.C. unless you changed it), or the site will be slow. This fills in the database settings for you. The tables are made on the first visit.
+3. In **Settings > Environment Variables**, add these for Production, then deploy again:
+
+| Name | Value |
+|---|---|
+| `ANTHROPIC_API_KEY` | A key from the Claude Console. Without it the site works, but the agents do not start |
+| `SETUP_CODE` | Any 12 or more characters of your own. It creates the owner's account, and resets its password later |
+| `PUBLIC_URL` | The site's address, such as `https://studio.example.com`. The agents use it to reach the site |
+
+4. In **Settings > Domains**, add your domain and create the DNS record Vercel shows.
+5. Open the site and create the owner's account with the setup code. Invite other people from **People**.
+
+Optional: `STUDIO_MODEL` and `STUDIO_EFFORT` change the Claude model and how hard it works.
+
+What to know before you use it:
+
+- **Cost.** Every film has a spending limit, $25 unless you change it. The agents pause when they reach it, though the last step can go slightly over. Films made by people you invite are paid by your key, and only you can set a limit above $25.
+- **Where things run.** The agents run on Anthropic's hosted agent service, which is in beta. It charges for the time an agent works as well as for tokens and searches, and keeps each run's history in your Claude account until you delete it. The films are in your database.
+- **What the agents can reach.** Web search, and one film. Each run gets its own key, which fixes the film and the role and stops working when the run ends. The agents have no shell and no files.
+- **What the owner can see.** The owner can open every film on the site. Other people see only their own.
+- **Files** can be up to 40 MB each.
+
+To try it on your own computer, install `requirements.txt`, set `DATABASE_URL` and `SETUP_CODE`, and run `python3 app.py`. The agents need a public address, so they start only on a deployed site.
+
 ## How a film moves through the studio
 
 | Gate | Decided by | Will not open until |
@@ -56,4 +85,6 @@ Where the evidence is thin but nothing is broken, you can approve by writing dow
 - `data/studio.db`: the working database. It is not in git. To rebuild a project elsewhere, run `python3 -m studio restore PROJECTS/<name>/project_bundle.json --as user`.
 - `SYSTEM/`: your specification. `.claude/agents/`: the agents, each with that text and its working commands.
 
-Run the tests with `python3 -m pytest -q`.
+- `web/` and `app.py`: the hosted site. It adds accounts, storage and the agent runner around the same rules.
+
+Run the tests with `python3 -m pytest -q`. To test the hosted site as well, install `requirements.txt` and set `STUDIO_TEST_PG` to a Postgres database that may be emptied. The same rules then run on both databases.

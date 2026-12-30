@@ -63,11 +63,11 @@ svg text{font:13px var(--sans);fill:var(--ink)}
 <div id="toast" role="status"></div>
 <script>
 const BOOT=/*BOOT*/null;
-const RO=!!(BOOT&&BOOT.snapshot);
+const RO=!!(BOOT&&BOOT.snapshot),WEB=BOOT&&BOOT.web;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const words=s=>{s=String(s??'').replace(/_/g,' ').toLowerCase();return s.charAt(0).toUpperCase()+s.slice(1)};
-let V=RO?BOOT.snapshot:null,P=RO?V.project.slug:null,ALL=[],TAB='Overview',F={},DRAFT=null;
+let V=RO?BOOT.snapshot:null,P=RO?V.project.slug:null,ALL=[],TAB='Overview',F={},DRAFT=null,A=null;
 const TONE={FACT:'ok',VERIFIED:'ok',APPROVED:'ok',ACCESSIBLE:'ok',MATCHED:'ok',CLEARED:'ok',ANSWERED:'ok',SUPPORTED:'ok',CLOSED:'ok',RESOLVED:'ok',APPLIED:'ok',
  APPROVED_WITH_QUALIFICATIONS:'warn',REPORTED_CLAIM:'info',INFERENCE:'info',HYPOTHESIS:'warn',DISPUTED:'warn',UNKNOWN:'warn',PARTIAL:'warn',PARTIALLY_ANSWERED:'warn',UNVERIFIED:'warn',PENDING:'warn',HOLD:'bad',NOT_RETRIEVED:'warn',NO_TEXT:'warn',HUMAN_ATTESTED:'info',NEEDS_QUALIFICATION:'warn',USER_ACCEPTED_RISK:'warn',UNDER_REVIEW:'warn',UNDER_TEST:'warn',OPEN:'warn',LEFT_UNRESOLVED:'info',
  UNINVESTIGATED:'bad',INVESTIGATING:'warn',UNANSWERABLE:'warn',INACCESSIBLE:'bad',NOT_FOUND:'bad',REFUTED:'bad',REJECTED:'bad',UNSUPPORTED:'bad',INCORRECT:'bad',HARD:'bad',WARN:'warn'};
@@ -81,12 +81,43 @@ const empty=t=>`<p class="dim">${t}</p>`;
 
 function toast(t){$('#toast').textContent=t;clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').textContent='',4500)}
 async function api(path,body,raw){
-  const r=await fetch('/api/'+path,{method:body===undefined?'GET':'POST',headers:{'X-Studio-Token':BOOT.token},body:body===undefined?undefined:raw?body:JSON.stringify(body)});
+  const r=await fetch('/api/'+path,{method:body===undefined?'GET':'POST',headers:{'X-Studio-Token':BOOT.token,...(raw||body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:raw?body:JSON.stringify(body)});
   const d=await r.json().catch(()=>({error:'The studio did not answer. Is it still running?'}));
+  if(WEB&&r.status===401){location.reload();throw Error('Sign in again')}
   if(!r.ok)throw Error(d.error||'Request failed');return d}
 const pa=(p,b,raw)=>api(`projects/${encodeURIComponent(P)}${p?'/'+p:''}`,b,raw);
-async function load(slug){if(slug&&slug!==P){DRAFT=null;F={}}P=slug||P;if(P)V=await pa('');ALL=await api('projects');try{localStorage.studio=P||''}catch{}draw()}
+async function load(slug){const me=load.n=(load.n||0)+1;if(slug&&slug!==P){DRAFT=null;F={}}P=slug||P;let v=V,a=A;if(P){v=await pa('');if(WEB)a=await pa('agents')}
+  const all=await api('projects');if(me!==load.n)return;V=v;A=a;ALL=all;if(WEB)watch();try{localStorage.studio=P||''}catch{}draw()}
 async function act(fn,done){try{const r=await fn();await load();toast(r&&r.error?r.error:r&&r.message||done);return true}catch(e){const el=$('#dlg[open] .err');if(el)el.textContent=e.message;else toast(e.message);return false}}
+
+// On the hosted site: files travel in parts, and the page follows the agents while they work.
+async function upload(src,file){if(!WEB)return pa(`source/${src}/upload?name=${encodeURIComponent(file.name)}`,file,1);
+  const n=Math.max(1,Math.ceil(file.size/WEB.part)),up=crypto.randomUUID();if(file.size>40*1024*1024)throw Error('Files can be up to 40 MB');
+  for(let i=0;i<n;i++){toast(`Uploading, part ${i+1} of ${n}`);await pa(`part/${up}/${i}`,file.slice(i*WEB.part,(i+1)*WEB.part),1)}
+  return pa(`source/${src}/upload?name=${encodeURIComponent(file.name)}`,{upload:up,parts:n})}
+async function download(source){toast('Preparing the file');const d=await pa('download',source?{source}:{}),got=[];
+  for(let i=0;i<d.parts;i++){const r=await fetch(`/api/projects/${encodeURIComponent(P)}/part/${d.id}/${i}`);if(!r.ok)throw Error((await r.json()).error);got.push(await r.blob())}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(got));a.download=d.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+const busy=()=>A&&['STARTING','RUNNING'].includes(A.runs[0]?.status);
+function watch(){clearTimeout(watch.t);if(busy())watch.t=setTimeout(follow,6000)}
+async function follow(){const p=P,old=A;try{const a=await pa('agents');if(p!==P)return;A=a;
+    const typing=$('#dlg').open||DRAFT!==null||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+    if(!busy()){if(!typing)await load();toast(`${A.runs[0].name}: ${RUN[A.runs[0].status].toLowerCase()}`)}
+    else if(!typing&&a.log!==old.log&&Date.now()-(follow.at||0)>20000){follow.at=Date.now();await load()}
+    const el=$('#agents');if(el)el.innerHTML=agents()}catch{}watch()}
+const RUN={STARTING:'Starting',RUNNING:'Working',PAUSED:'Paused at the limit',DONE:'Finished',STOPPED:'Stopped',FAILED:'Did not start'};
+const RT={STARTING:'info',RUNNING:'info',PAUSED:'warn',DONE:'ok',STOPPED:'warn',FAILED:'bad'};
+const WHOM={research_director:'Research Director',story_architect:'Story Architect',fact_checker:'Fact-Checker'};
+const usd=c=>'$'+(c/100).toFixed(2);
+function agents(){const[r,...old]=A.runs,on=r&&['STARTING','RUNNING','PAUSED'].includes(r.status);
+  const line=x=>`<div class="row"><span class="grow"><strong>${x.name}</strong></span><span class="chip ${RT[x.status]}">${RUN[x.status]}</span><span class="sm dim">${esc(x.started_at.slice(0,16).replace('T',' '))}, ${usd(x.cents)}</span></div>`;
+  const rep=x=>x.report?`<pre style="margin-top:6px">${esc(x.report)}</pre>`:'';
+  return head('Agents',`<span class="dim">${usd(A.spent)} of ${usd(A.limit)} used</span><button data-limit>Change limit</button>`+(on?'<button data-stop>Stop</button>':WEB.agents?`<button class="${A.next?'main':''}" data-run>${A.next?`Start ${WHOM[A.next]}`:'Start an agent'}</button>`:''))+
+  `<div class="box">${!WEB.agents?'<p>The agents are switched off until the site has a Claude API key. Everything else works.</p>':''}${r?line(r)+(on&&A.last?`<p class="sm dim" style="margin:6px 0 0">Last saved step, ${esc(A.last.at.slice(11,16))} UTC: ${esc(A.last.action)} ${esc(A.last.target)}</p>`:'')+(r.note?`<p style="margin:8px 0 0">${esc(r.note)}</p>`:'')+(r.report?more('Report',rep(r)):''):WEB.agents?`<p>No agent has worked on this film yet.</p>`:''}
+  ${old.length?more(`Earlier runs (${old.length})`,`<div class="rows">${old.map(x=>`<div>${line(x)}${x.note?`<p class="sm">${esc(x.note)}</p>`:''}${rep(x)}</div>`).join('')}</div>`):''}</div>`}
+function run(role){ask({title:'Start an agent',ok:'Start',body:`<label>Agent<select name="role">${Object.entries(WHOM).map(([k,v])=>`<option value="${k}" ${k===(role||A.next)?'selected':''}>${v}</option>`).join('')}</select></label>${area('note','Anything to add for the agent')}<p class="sm dim">This spends money on your Claude account, up to about ${usd(Math.max(0,A.limit-A.spent))} for this film. The writer and the fact-checker hand the script to each other, for up to three checks. You can close this page while they work.</p>`,
+  run:fd=>act(()=>pa('agents/start',{role:fd.get('role'),note:fd.get('note')}),'Started')})}
+async function people(){const m=await api('people');ask({title:'People',body:`<div class="rows">${m.map(u=>`<div class="row"><span class="grow">${esc(u.email)}</span>${u.is_admin?chip('x','Owner'):(u.joined?'':chip('PENDING','Invited'))+`<button type="button" class="small" data-invite="${esc(u.email)}">New link</button><button type="button" class="small" data-remove="${u.id}">Remove</button>`}</div>`).join('')}</div><label style="margin-top:14px">Invite by email address<input id="inv" type="email"></label><button type="button" data-invite>Create invitation link</button><p id="invl" style="margin-top:12px;overflow-wrap:anywhere"></p><p class="sm dim">The site sends no email. Copy the link and send it yourself. It works once, for 7 days. Films people make here are paid by your Claude account.</p>`})}
 
 function ask({title,body,ok='Save',run,wide}){const d=$('#dlg');d.className=wide?'wide':'';
   d.innerHTML=`<form method="dialog"><h2>${esc(title)}</h2><div style="margin-top:12px">${body}</div><p class="err" role="alert"></p><div class="act"><button type="button" data-close>${run?'Cancel':'Close'}</button>${run?`<button class="main" type="submit">${esc(ok)}</button>`:''}</div></form>`;
@@ -135,10 +166,10 @@ const T={
 Overview(){const s=V.project.stage,b=V.blockers[s],c=V.coverage,pr=V.project;
   const pend=V.changes.filter(x=>x.approval_status==='PENDING');
   const cov=[['Primary sources inspected',c.primary_sources_accessed,'',true],['Sources not inspected',c.sources_not_inspected,'warn'],['Broken links',c.broken_links,'warn'],['Claims with two or more independent origins',c.independently_corroborated,'',true],['Claims resting on one origin',c.single_origin,'warn'],['Facts resting only on an encyclopedia or summary',c.facts_on_tertiary_only,'warn'],['Claims without evidence',c.claims_without_evidence,'bad'],['Quotes not found in their source',c.quotes_not_found,'bad'],['Contradictions still open',c.open_contradictions,'bad'],['Connections under review',c.connections_under_review,'warn'],['Hypotheses under test',c.hypotheses_under_test,'warn'],['Records that no longer meet their rules',c.broken_records.map(x=>x.id),'bad'],['Assets with unresolved rights',c.assets_unresolved,'bad'],['Search routes never used',c.unused_search_routes.map(words),'warn']];
-  return`<section><div class="gates">${V.gates.map(g=>`<div class="${g.gate===s?'now':''}"><strong>${GN[g.gate]}</strong><span class="sm dim">${WHO[g.gate]}</span><br>${(g.status==='PENDING'?`<span class="chip ${g.gate===s?'info':''}">${g.gate===s?'Current stage':'Not reached'}</span>`:chip(g.status))}</div>`).join('')}</div></section>
+  return`${WEB&&A?`<section id="agents">${agents()}</section>`:''}<section><div class="gates">${V.gates.map(g=>`<div class="${g.gate===s?'now':''}"><strong>${GN[g.gate]}</strong><span class="sm dim">${WHO[g.gate]}</span><br>${(g.status==='PENDING'?`<span class="chip ${g.gate===s?'info':''}">${g.gate===s?'Current stage':'Not reached'}</span>`:chip(g.status))}</div>`).join('')}</div></section>
   <div class="cols"><div>
   <section>${s==='DELIVERED'?head('Approved for delivery'):head(`Next: ${GN[s]}`,!RO&&WHO[s]==='You'?`<button class="main" data-decide="${s}">Decide</button>`:'')}
-  <div class="box">${s==='DELIVERED'?'<p>Every gate has passed. Export writes the final package.</p>':
+  <div class="box">${s==='DELIVERED'?`<p>Every gate has passed. ${WEB?'Download':'Export'} the package to get the finished files.</p>`:
     (b.hard.length?`<h3>Must be fixed first</h3><ul>${b.hard.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:`<p>Nothing blocks this gate.${WHO[s]==='You'?'':` It is the ${WHO[s].toLowerCase()}'s to decide.`}</p>`)+(b.soft.length?`<h3>Limitations to accept or fix</h3><ul>${b.soft.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'')}
     ${V.gates.filter(g=>g.gate===s&&g.notes).map(g=>`<p class="dim">${esc(g.notes)}</p>`).join('')}</div></section>
   ${pend.length?`<section>${head('Changes waiting for you')}<div class="rows">${pend.map(change).join('')}</div></section>`:''}
@@ -152,7 +183,7 @@ Sources(){const rows=pick('source',['title','author','institution','url'],'acces
   return head('Source register',addBtn('source'))+filters('source','access_status')+`<div class="rows">${rows.map(s=>card(
    id(s.id)+`<span class="grow"><strong>${esc(s.title)}</strong></span>`+chip(s.source_type,words(s.source_type))+chip(s.access_status)+(s.link_status==='BROKEN'?chip('REJECTED','Link broken'):'')+(s.duplicate_of?chip('WARN',`Same document as ${s.duplicate_of}`):'')+flag(s),
    `<p class="sm dim" style="margin:3px 0 6px">${esc([s.author,s.institution,s.publication_date||s.document_date].filter(Boolean).join(', '))} ${link(s.url)}</p>
-   <div class="row">${s.document?`<button class="small" data-text="${s.id}" ${RO?'hidden':''}>Read text</button><a class="sm" ${RO?'hidden':''} href="/api/projects/${encodeURIComponent(P)}/original/${s.id}?key=${encodeURIComponent(BOOT.token||'')}">Download original</a>`:''}${RO?'':`<button class="small" data-fetch="${s.id}">${s.document?'Retrieve again':'Retrieve'}</button><button class="small" data-fetch="${s.id}:archive">Try archive copy</button><button class="small" data-upload="${s.id}">Import file</button>`}${tools('source',s)}</div>`+
+   <div class="row">${s.document?`<button class="small" data-text="${s.id}" ${RO?'hidden':''}>Read text</button><button class="small" data-dl="${s.id}" ${WEB?'':'hidden'}>Download original</button><a class="sm" ${RO||WEB?'hidden':''} href="/api/projects/${encodeURIComponent(P)}/original/${s.id}?key=${encodeURIComponent(BOOT.token||'')}">Download original</a>`:''}${RO?'':`<button class="small" data-fetch="${s.id}">${s.document?'Retrieve again':'Retrieve'}</button><button class="small" data-fetch="${s.id}:archive">Try archive copy</button><button class="small" data-upload="${s.id}">Import file</button>`}${tools('source',s)}</div>`+
    more('Details',dl({'Reliability':s.reliability_notes,'Possible bias':s.bias_notes,'Repeats':s.origin_source_id||s.origin_note,'Useful parts':s.relevant_sections,'Limitations':s.limitations,'Retrieved':s.document&&`${s.document.retrieved_at} (${words(s.document.method)}), ${s.document.characters.toLocaleString()} characters`,'SHA-256':s.document&&s.document.sha256,'File':s.document&&s.document.file,'Failures':s.failures.map(f=>`${f.retrieved_at}: ${f.error}`)})))).join('')||empty('No sources match.')}</div>
    <section style="margin-top:28px">${head('Search log')}<div class="scroll"><table><tr><th>ID</th><th>Route</th><th>Query</th><th>Result</th><th>Led to</th></tr>${live('search').map(r=>`<tr><td>${id(r.id)}</td><td>${words(r.route)}</td><td>${esc(r.query)}</td><td>${esc(r.result_summary)}</td><td>${esc(r.source_ids.join(', '))}</td></tr>`).join('')}</table></div></section>`},
 
@@ -202,8 +233,8 @@ function graph(cs){const names=[...new Set(cs.flatMap(c=>[c.entity_a,c.entity_b]
     return`<path d="M${a} Q${mx},${my} ${b}" fill="none" stroke="${st}" stroke-width="${{LOW:1.2,MODERATE:2.2,HIGH:3.5}[c.confidence]}" ${c.relationship_type==='INDIRECT'?'stroke-dasharray="6 5"':''}/><text x="${(a[0]+2*mx+b[0])/4}" y="${(a[1]+2*my+b[1])/4}" text-anchor="middle" style="font:600 11.5px var(--mono);paint-order:stroke;stroke:var(--panel);stroke-width:5px">${c.id}</text>`}).join('')}${names.map(x=>{const[X,Y]=pos[x],r=X>W/2+40,l=X<W/2-40;return`<circle cx="${X}" cy="${Y}" r="6" fill="var(--accent)"/><text x="${X+(r?12:l?-12:0)}" y="${Y+(r||l?4:Y<H/2?-13:22)}" text-anchor="${r?'start':l?'end':'middle'}"><title>${esc(x)}</title>${esc(cut(x))}</text>`}).join('')}</svg><p class="sm dim" style="margin:6px 0 0">Thicker lines mean higher confidence. Dashed lines are indirect. Green is supported, red is rejected, grey is under review.</p></div>`}
 
 function draw(){
-  $('#top').innerHTML=`<h1>Documentary Studio</h1>`+(RO?`<span><strong>${esc(V.project.title)}</strong></span><span class="chip info">Read-only copy</span>`:`<select id="proj" aria-label="Project">${ALL.map(p=>`<option value="${esc(p.slug)}" ${p.slug===P?'selected':''}>${esc(p.title)}</option>`).join('')||'<option>No projects yet</option>'}</select><button data-new>New project</button><span class="sp"></span><button data-refresh ${V?'':'hidden'}>Refresh</button><button data-export ${V?'':'hidden'}>Export package</button>`);
-  if(!V){$('#nav').innerHTML='';$('#main').innerHTML='<h2>Start your first documentary</h2><p>Create a project here, or run <code>/documentary your topic</code> in Claude Code.</p><button class="main" data-new>New project</button>';return}
+  $('#top').innerHTML=`<h1>Documentary Studio</h1>`+(RO?`<span><strong>${esc(V.project.title)}</strong></span><span class="chip info">Read-only copy</span>`:`<select id="proj" aria-label="Project">${ALL.map(p=>`<option value="${esc(p.slug)}" ${p.slug===P?'selected':''}>${esc(p.title)}</option>`).join('')||'<option>No projects yet</option>'}</select><button data-new>New project</button><span class="sp"></span><button data-refresh ${V?'':'hidden'}>Refresh</button><button data-export ${V?'':'hidden'}>${WEB?'Download':'Export'} package</button>`+(WEB?`${WEB.admin?'<button data-people>People</button>':''}<button data-out title="${esc(WEB.email)}">Sign out</button>`:''));
+  if(!V){$('#nav').innerHTML='';$('#main').innerHTML='<h2>Start your first documentary</h2><p>'+(WEB?'Give a topic. The Research Director investigates it, then waits for your decision.':'Create a project here, or run <code>/documentary your topic</code> in Claude Code.')+'</p><button class="main" data-new>New project</button>';return}
   const c=V.coverage,n={Overview:V.changes.filter(x=>x.approval_status==='PENDING').length,Evidence:c.quotes_not_found.length+c.open_contradictions.length,Script:V.lint.filter(i=>i.level==='HARD').length,'Fact-check':V.audit.UNSUPPORTED+V.audit.INCORRECT+V.audit.DISPUTED,Media:c.assets_unresolved.length,Timeline:c.timeline_issues.length};
   $('#nav').innerHTML=Object.keys(T).map(t=>`<button data-tab="${t}" ${t===TAB?'aria-current="page"':''}>${t}${n[t]?`<b aria-label="${n[t]} to resolve">${n[t]}</b>`:''}</button>`).join('');
   $('#main').innerHTML=T[TAB]()}
@@ -215,14 +246,22 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   else if(d.chg){const[c,y]=d.chg.split(':');b.disabled=true;await act(()=>pa('change/'+c,{approve:y==='1'}),y==='1'?'Accepted':'Rejected');b.disabled=false}
   else if(d.fetch){const[s,a]=d.fetch.split(':');b.disabled=true;b.textContent='Retrieving…';await act(()=>pa('fetch/'+s,{archive:!!a}),`${s} retrieved`);draw()}
   else if(d.text){try{const r=await pa('text/'+d.text);ask({title:d.text,wide:1,body:`<pre>${esc(r.text.replace(/\f/g,'\n\n[next page]\n\n'))||'This document has no readable text.'}</pre>`})}catch(x){toast(x.message)}}
-  else if(d.upload){const i=document.createElement('input');i.type='file';i.onchange=()=>i.files[0]&&act(()=>pa(`source/${d.upload}/upload?name=${encodeURIComponent(i.files[0].name)}`,i.files[0],1),'File imported');i.click()}
+  else if(d.upload){const i=document.createElement('input');i.type='file';i.onchange=()=>i.files[0]&&act(()=>upload(d.upload,i.files[0]),'File imported');i.click()}
   else if(d.attest)ask({title:'Vouch for this passage',ok:'I checked it',body:`<p>Use this for photographs, scans or recordings the studio cannot read. It counts as evidence on your word.</p>${area('r','How did you check it?')}`,run:fd=>act(()=>pa('attest/'+d.attest,{reason:fd.get('r')}),'Recorded')});
   else if('savescript'in d){const body=$('#ed').value;ask({title:'Save a new version',body:`<p>Changed sections go back to the fact-checker.</p>${area('n','What changed?','',2)}`,run:async fd=>{const ok=await act(()=>pa('script',{body,note:fd.get('n')}),'Saved');if(ok){DRAFT=null;draw()}return ok}})}
   else if(d.ver){try{const s=await pa('script/'+d.ver);ask({title:`Version ${d.ver}`,wide:1,body:`<pre>${esc(s.body)}</pre>`})}catch(x){toast(x.message)}}
   else if(d.doc)ask({title:words(d.doc),wide:1,body:area('c','Text, in Markdown',V.docs[d.doc]?.content,18),run:fd=>act(()=>pa('doc/'+d.doc,{content:fd.get('c')}),'Saved')});
   else if('brief'in d){const ks=['title','topic','central_question','audience','duration_minutes','words_per_minute','genre','time_period','geographic_scope','language','narration_style','visual_direction','research_depth','publication_purpose'];ask({title:'Edit brief',body:ks.map(k=>input(k,{type:'text'},V.project[k])).join(''),run:fd=>act(()=>pa('brief',Object.fromEntries(ks.filter(k=>fd.get(k)!==(V.project[k]??'')).map(k=>[k,fd.get(k)]))),'Saved')})}
-  else if('new'in d)ask({title:'New project',ok:'Create project',body:['title','topic','central_question','duration_minutes','visual_direction'].map(k=>input(k,{type:'text',required:k==='title'||k==='topic'},k==='duration_minutes'?'10':'')).join(''),run:async fd=>{const o=Object.fromEntries([...fd].filter(([,v])=>v));try{const p=await api('projects',o);TAB='Overview';await load(p.slug);return true}catch(x){$('#dlg .err').textContent=x.message}}});
+  else if('new'in d)ask({title:'New project',ok:'Create project',body:['title','topic','central_question','duration_minutes','visual_direction'].map(k=>input(k,{type:'text',required:k==='title'||k==='topic'},k==='duration_minutes'?'10':'')).join('')+(WEB?`<label>Spending limit in US dollars<input name="limit" inputmode="decimal" value="25"></label>${WEB.agents?'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="go" value="1" checked style="width:auto;margin:0"> Start the research now</label>':''}`:''),run:async fd=>{const{go,...o}=Object.fromEntries([...fd].filter(([,v])=>v));try{const p=await api('projects',o);TAB='Overview';let m='';if(go)try{DRAFT=null;F={};P=p.slug;await pa('agents/start',{role:'research_director'})}catch(x){m=x.message}await load(p.slug);if(m)toast(m);return true}catch(x){$('#dlg .err').textContent=x.message}}});
   else if('refresh'in d)act(async()=>{},'Up to date');
+  else if('run'in d)run();
+  else if('stop'in d)ask({title:'Stop the agent?',ok:'Stop the agent',body:'<p>What it has saved so far stays.</p>',run:()=>act(()=>pa('agents/stop',{}),'Stopped')});
+  else if('limit'in d)ask({title:'Spending limit for this film',body:`<label>US dollars<input name="limit" inputmode="decimal" value="${(A.limit/100).toFixed(2)}"></label><p class="sm dim">Agents pause when they reach it. The last step can go slightly over. Raising it lets a paused agent carry on.</p>`,run:fd=>act(()=>pa('agents/limit',{limit:fd.get('limit')}),'Saved')});
+  else if('people'in d)people().catch(x=>toast(x.message));
+  else if('invite'in d){try{const r=await api('people',{email:d.invite||$('#inv').value});$('#invl').textContent=r.link;$('#dlg .err').textContent=''}catch(x){$('#dlg .err').textContent=x.message}}
+  else if(d.remove){if(b.textContent==='Remove'){b.textContent='Remove for good?';return}try{const r=await api(`people/${d.remove}/remove`,{});$('#dlg').close();toast(r.message)}catch(x){$('#dlg .err').textContent=x.message}}
+  else if('out'in d){await fetch('/auth/logout',{method:'POST',headers:{'X-Studio-Token':'web','Content-Type':'application/json'},body:'{}'});location.reload()}
+  else if(d.dl||('export'in d&&WEB)){b.disabled=true;try{await download(d.dl)}catch(x){toast(x.message)}b.disabled=false}
   else if('export'in d)act(async()=>{const r=await pa('export',{});return{message:`Exported ${r.files} files to ${r.folder}`}})});
 document.addEventListener('change',e=>{if(e.target.id==='proj'){load(e.target.value).catch(x=>toast(x.message))}else if(e.target.dataset.filter!==undefined){F[e.target.dataset.filter]=e.target.value;draw()}});
 document.addEventListener('input',e=>{if(e.target.id==='ed')DRAFT=e.target.value;else if(e.target.dataset.q){const k=e.target.dataset.q,at=e.target.selectionStart;F[k]=e.target.value;draw();const n=$(`[data-q="${k}"]`);n.focus();n.setSelectionRange(at,at)}});

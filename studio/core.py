@@ -74,10 +74,20 @@ def _ddl():
     """ + "\n".join(kinds)
 
 
+SCHEMA_VERSION = 1      # raise it when the tables change, so that a hosted database picks the change up
+
+
 class Studio:
+    EXTRA_DDL = ""
+
     def __init__(self, db=None, projects_dir=None):
         self.db_path = str(db or os.environ.get("STUDIO_DB") or ROOT / "data" / "studio.db")
         self.projects_dir = Path(projects_dir or os.environ.get("STUDIO_PROJECTS") or ROOT / "PROJECTS")
+        if self.db_path.startswith(("postgres://", "postgresql://")):
+            from . import pg            # only the hosted site needs the driver
+            self.con = pg.Connection(self.db_path)
+            self.con.create(_ddl() + self.EXTRA_DDL, SCHEMA_VERSION)
+            return
         Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         self.con = sqlite3.connect(self.db_path, timeout=30, isolation_level=None)
         self.con.row_factory = sqlite3.Row
@@ -166,8 +176,7 @@ class Studio:
             self.log(slug, role, "project.create", slug, f)
             if f.get("central_question"):
                 self.add(slug, "question", {"question": f["central_question"], "priority": "CENTRAL"}, role)
-        for d in FOLDERS:
-            (self.projects_dir / slug / d).mkdir(parents=True, exist_ok=True)
+        self.make_folders(slug)
         return self.project(slug)
 
     @staticmethod
@@ -205,6 +214,23 @@ class Studio:
                              [*fields.values(), p])
             self.log(p, role, "project.update", p, fields)
         return self.project(p)
+
+    # ---------- files. The hosted site keeps them in the database instead
+
+    def make_folders(self, p):
+        for d in FOLDERS:
+            (self.projects_dir / p / d).mkdir(parents=True, exist_ok=True)
+
+    def file_name(self, p, path):
+        return str(self.projects_dir / p / path)
+
+    def save_file(self, p, path, body):
+        f = self.projects_dir / p / path
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(body)
+
+    def read_file(self, p, path):
+        return (self.projects_dir / p / path).read_bytes()
 
     # ---------- records
 
@@ -628,18 +654,16 @@ class Studio:
         kind, text, meta = fetch.extract(body, ctype, name)
         digest = fetch.sha256(body)
         ext = "." + kind if kind != "bin" else (Path(name.split("?")[0]).suffix or ".bin")[:8]
-        folder = self.projects_dir / p / "02_SOURCES" / "original_documents"
-        folder.mkdir(parents=True, exist_ok=True)
-        file = folder / f"{source_id}_{digest[:12]}{re.sub(r'[^.a-zA-Z0-9]', '', ext)}"
-        file.write_bytes(body)
+        file = f"02_SOURCES/original_documents/{source_id}_{digest[:12]}{re.sub(r'[^.a-zA-Z0-9]', '', ext)}"
         with self.tx():
+            self.save_file(p, file, body)
             twin = self.one("""SELECT r.source_id FROM retrievals r JOIN sources s ON s.project=r.project AND
                 s.id=r.source_id WHERE r.project=? AND r.sha256=? AND r.source_id<>? AND s.withdrawn=0
                 AND s.duplicate_of IS NULL ORDER BY r.id LIMIT 1""", p, digest, source_id)
             self.con.execute("""INSERT INTO retrievals(project,source_id,retrieved_at,method,actor,url,final_url,ok,
                 content_type,bytes,sha256,file,text,metadata) VALUES(?,?,?,?,?,?,?,1,?,?,?,?,?,?)""",
                              (p, source_id, now(), method, role, url, final_url, ctype or kind, len(body), digest,
-                              str(file.relative_to(self.projects_dir / p)), text, json.dumps(meta)))
+                              file, text, json.dumps(meta)))
             f = {"access_status": "ACCESSIBLE" if len(text.strip()) >= 200 else "PARTIAL",
                  "duplicate_of": twin["source_id"] if twin else None}
             if method == "FETCH":
@@ -649,7 +673,7 @@ class Studio:
                 if e["source_id"] == source_id and e["match_status"] in ("NO_TEXT", "NOT_FOUND"):
                     self._match(p, e["id"])
             self.log(p, role, "source.retrieved", source_id, {"method": method, "sha256": digest, "bytes": len(body)})
-        return {**self.get(p, "source", source_id), "file": str(file), "characters": len(text), "metadata": meta}
+        return {**self.get(p, "source", source_id), "file": self.file_name(p, file), "characters": len(text), "metadata": meta}
 
     def attest(self, p, evidence_id, role, reason):
         """The user vouches for a passage the machine cannot read, such as a photo or a scan."""
@@ -1025,7 +1049,7 @@ class Studio:
             for t, rows in [("projects", [pr]), *bundle["tables"].items()]:
                 if t != "projects" and t not in DATA_TABLES:
                     raise StudioError(f"The bundle has an unknown table '{t}'")
-                known = {r["name"] for r in self.q(f"PRAGMA table_info({t})")}
+                known = {c[0] for c in self.con.execute(f"SELECT * FROM {t} LIMIT 0").description}
                 for r in rows:
                     if set(r) - known or r.get("project", pr["slug"]) != pr["slug"]:
                         raise StudioError(f"The bundle has an invalid row in '{t}'")
@@ -1034,10 +1058,11 @@ class Studio:
                         old = r.pop("id")
                     cur = self.con.execute(
                         f"INSERT INTO {t}({','.join(chr(34) + c + chr(34) for c in r)}) "
-                        f"VALUES({','.join('?' * len(r))})", list(r.values()))
+                        f"VALUES({','.join('?' * len(r))})" + (" RETURNING id" if t == "retrievals" else ""),
+                        list(r.values()))
                     if t == "retrievals":
                         self.con.execute("UPDATE evidence SET retrieval_id=? WHERE project=? AND retrieval_id=?",
-                                         (-cur.lastrowid, pr["slug"], old))
+                                         (-cur.fetchone()["id"], pr["slug"], old))
             self.con.execute("UPDATE evidence SET retrieval_id=-retrieval_id WHERE project=? AND retrieval_id<0",
                              (pr["slug"],))
             self.log(pr["slug"], role, "project.restore", pr["slug"])

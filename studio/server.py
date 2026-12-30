@@ -13,6 +13,68 @@ from .schema import DOCS, KINDS, US
 MAX_BODY = 60 * 1024 * 1024
 
 
+def boot():
+    """What the page needs to know about record types."""
+    return {"docs": list(DOCS), "kinds": {k: {"fields": {
+        n: {"type": f.type, "enum": f.enum, "required": f.required, "ref": f.ref}
+        for n, f in d.fields.items() if not f.computed}} for k, d in KINDS.items()}}
+
+
+class Download:
+    def __init__(self, name, body):
+        self.name, self.body = name, body
+
+
+def route(st, get, path, b, query):
+    """One request from the interface. The caller has already decided that it comes from the user."""
+    if path == ["projects"]:
+        return st.projects() if get else st.create_project(US, **b)
+    p, rest = path[1], path[2:]
+    st.project(p)
+    if get:
+        if not rest:
+            return export.view(st, p)
+        if rest[0] == "text":
+            d = st.document(p, rest[1])
+            return {"text": d["text"] if d else ""}
+        if rest[0] == "original":      # always a download: a saved page must never run here
+            d = st.document(p, rest[1])
+            if not d:
+                raise StudioError("There is no saved copy")
+            return Download(d["file"].rsplit("/", 1)[-1], st.read_file(p, d["file"]))
+        if rest[0] == "script":
+            return st.script(p, int(rest[1])) or {}
+        raise StudioError("Not found")
+    act = rest[0]
+    if act == "record":
+        kind = rest[1]
+        if len(rest) == 2:
+            return st.add(p, kind, b, US)
+        if rest[-1] == "withdraw":
+            return st.withdraw(p, kind, rest[2], US, b.get("reason"))
+        return st.update(p, kind, rest[2], b["fields"], US, b.get("reason"))
+    if act == "fetch":
+        return st.fetch_source(p, rest[1], US, bool(b.get("archive")))
+    if act == "source":                # /source/SRC-001/upload?name=x.pdf
+        return st._store(p, st.get(p, "source", rest[1])["id"], US, "IMPORT", None, None, b["raw"],
+                         mimetypes.guess_type(query.get("name", ""))[0] or "", query.get("name", ""))
+    if act == "attest":
+        return st.attest(p, rest[1], US, b.get("reason"))
+    if act == "gate":
+        return st.decide_gate(p, rest[1], b["decision"], US, b.get("notes"), b.get("limitations"), b.get("angle"))
+    if act == "change":
+        return st.decide_change(p, rest[1], b["approve"] is True, US, b.get("note"))
+    if act == "script":
+        return st.put_script(p, b["body"], US, b.get("note"))
+    if act == "doc":
+        return st.put_doc(p, rest[1], b["content"], US)
+    if act == "brief":
+        return st.update_project(p, b, US)
+    if act == "export":
+        return export.export(st, p)
+    raise StudioError("Not found")
+
+
 def make(db, projects_dir, port, token=None):
     token = token or secrets.token_urlsafe(24)
 
@@ -45,9 +107,7 @@ def make(db, projects_dir, port, token=None):
             try:
                 parts = [unquote(x) for x in u.path.strip("/").split("/")]
                 if self.command == "GET" and parts == [""]:
-                    kinds = {k: {"fields": {n: {"type": f.type, "enum": f.enum, "required": f.required, "ref": f.ref}
-                                            for n, f in d.fields.items() if not f.computed}} for k, d in KINDS.items()}
-                    return self.send(200, export.page({"token": token, "kinds": kinds, "docs": list(DOCS)}),
+                    return self.send(200, export.page({"token": token, **boot()}),
                                      "text/html; charset=utf-8")
                 if parts[0] != "api":
                     return self.send(404, {"error": "Not found"})
@@ -63,8 +123,11 @@ def make(db, projects_dir, port, token=None):
                             raise StudioError("Expected a JSON object")
                     else:
                         body = {"raw": raw}
-                out = self.route(st, parts[1:], body, query)
-                if out is not None:
+                out = route(st, self.command == "GET", parts[1:], body, query)
+                if isinstance(out, Download):
+                    self.send(200, out.body, "application/octet-stream",
+                              (("Content-Disposition", f'attachment; filename="{out.name}"'),))
+                else:
                     self.send(200, out)
             except StudioError as e:
                 self.send(400, {"error": str(e)})
@@ -77,58 +140,6 @@ def make(db, projects_dir, port, token=None):
                 st.close()
 
         do_GET = do_POST = handle_any
-
-        def route(self, st, path, b, query):
-            get = self.command == "GET"
-            if path == ["projects"]:
-                return st.projects() if get else st.create_project(US, **b)
-            p, rest = path[1], path[2:]
-            st.project(p)
-            if get:
-                if not rest:
-                    return export.view(st, p)
-                if rest[0] == "text":
-                    d = st.document(p, rest[1])
-                    return {"text": d["text"] if d else ""}
-                if rest[0] == "original":      # always a download: a saved page must never run here
-                    d = st.document(p, rest[1])
-                    if not d:
-                        raise StudioError("There is no saved copy")
-                    f = st.projects_dir / p / d["file"]
-                    self.send(200, f.read_bytes(), "application/octet-stream",
-                              (("Content-Disposition", f'attachment; filename="{f.name}"'),))
-                    return None
-                if rest[0] == "script":
-                    return st.script(p, int(rest[1])) or {}
-                raise StudioError("Not found")
-            act = rest[0]
-            if act == "record":
-                kind = rest[1]
-                if len(rest) == 2:
-                    return st.add(p, kind, b, US)
-                if rest[-1] == "withdraw":
-                    return st.withdraw(p, kind, rest[2], US, b.get("reason"))
-                return st.update(p, kind, rest[2], b["fields"], US, b.get("reason"))
-            if act == "fetch":
-                return st.fetch_source(p, rest[1], US, bool(b.get("archive")))
-            if act == "source":                # /source/SRC-001/upload?name=x.pdf
-                return st._store(p, st.get(p, "source", rest[1])["id"], US, "IMPORT", None, None, b["raw"],
-                                 mimetypes.guess_type(query.get("name", ""))[0] or "", query.get("name", ""))
-            if act == "attest":
-                return st.attest(p, rest[1], US, b.get("reason"))
-            if act == "gate":
-                return st.decide_gate(p, rest[1], b["decision"], US, b.get("notes"), b.get("limitations"), b.get("angle"))
-            if act == "change":
-                return st.decide_change(p, rest[1], b["approve"] is True, US, b.get("note"))
-            if act == "script":
-                return st.put_script(p, b["body"], US, b.get("note"))
-            if act == "doc":
-                return st.put_doc(p, rest[1], b["content"], US)
-            if act == "brief":
-                return st.update_project(p, b, US)
-            if act == "export":
-                return export.export(st, p)
-            raise StudioError("Not found")
 
     return ThreadingHTTPServer(("127.0.0.1", port), H), token
 

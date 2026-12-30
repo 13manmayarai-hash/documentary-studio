@@ -1,4 +1,5 @@
 import http.server
+import os
 import subprocess
 import sys
 import threading
@@ -74,12 +75,23 @@ def web():
     srv.shutdown()
 
 
+def database(tmp_path, name="studio.db"):
+    """SQLite, or an emptied PostgreSQL database when STUDIO_TEST_PG names one. The rules must hold in both."""
+    url = os.environ.get("STUDIO_TEST_PG")
+    if not url:
+        return tmp_path / name
+    import psycopg
+    with psycopg.connect(url, autocommit=True) as c:
+        c.execute("DROP SCHEMA IF EXISTS studio CASCADE")
+    return url
+
+
 @pytest.fixture
 def st(tmp_path, monkeypatch):
     monkeypatch.setenv("STUDIO_ALLOW_PRIVATE_HOSTS", "1")
     for v in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"):
         monkeypatch.delenv(v, raising=False)
-    s = Studio(tmp_path / "studio.db", tmp_path / "PROJECTS")
+    s = Studio(database(tmp_path), tmp_path / "PROJECTS")
     yield s
     s.close()
 
