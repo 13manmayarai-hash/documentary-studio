@@ -613,3 +613,9 @@ def test_delivery_checks(flow):
     assert all(codes[k]["level"] == "WARN" for k in ("LONG_SENTENCE", "NO_OPEN_QUESTION", "OFF_LENGTH"))
     st.put_script(p, f"## A\n> visual: x\n> opens: LOOP-001\nWho reopened it?\n{filler}\n> closes: LOOP-001\nNobody.", SA)
     assert not {"NO_OPEN_QUESTION", "LONG_SENTENCE"} & {i["code"] for i in st.lint(p)}
+
+
+def test_a_snapshot_needs_nothing_from_the_network(flow):
+    from studio import export
+    page = export.snapshot(flow.research().st, flow.p)
+    assert "/*FONTS*/" not in page and "data:font/woff2;base64," in page and "/fonts/" not in page

@@ -5,21 +5,21 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Documentary Studio</title>
 <style>
-:root{--bg:#f3f5f4;--panel:#fff;--ink:#17211f;--dim:#5a6865;--line:#d5dcda;--accent:#0b5f6b;--on:#fff;--bad:#a3271f}
-@media (prefers-color-scheme:dark){:root{--bg:#111716;--panel:#1a2221;--ink:#e6ecea;--dim:#9aa9a5;--line:#303b39;--accent:#6cc3cf;--on:#0c1a1c;--bad:#f3a097}}
+/*FONTS*/
+:root{--bg:#fff;--ink:#171717;--dim:#62625d;--edge:#8b8b86;--soft:#f2f2f0;--on:#fff;--mark:#ffe45c;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--ink:#ecece9;--dim:#a5a59f;--edge:#77776f;--soft:#262625;--on:#161616;--mark:#f0cf3a;--bad:#ff9085}}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
-main{width:min(400px,100%);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:26px}
-h1{font:600 28px/1.2 Charter,"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;margin:0 0 8px;text-wrap:balance}p{margin:0 0 16px;color:var(--dim)}
-label{display:block;font-size:14px;margin:0 0 14px}
-input{display:block;width:100%;margin-top:4px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 11px}
-button{width:100%;font:inherit;font-weight:600;padding:10px;border:0;border-radius:6px;background:var(--accent);color:var(--on);cursor:pointer}
-#no{margin-top:10px;background:none;color:inherit;border:1px solid var(--line)}button:disabled{opacity:.6}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body{margin:0;min-height:100vh;padding:clamp(40px,14vh,150px) clamp(22px,9vw,150px) 40px;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin","Franklin Gothic Medium","Helvetica Neue",Arial,sans-serif}
+h1{font-size:clamp(38px,6.4vw,76px);line-height:1;font-weight:800;letter-spacing:-.035em;margin:0 0 18px;max-width:12ch;text-wrap:balance}.long h1{font-size:clamp(30px,4vw,44px);max-width:18ch;line-height:1.08}
+p{margin:0 0 34px;font:19px/1.5 Literata,Charter,Georgia,serif;max-width:44ch}form{max-width:340px}
+label{display:block;font-size:14px;font-weight:550;margin:0 0 16px}
+input{display:block;width:100%;margin-top:5px;font:inherit;font-size:16px;font-weight:400;color:inherit;background:var(--bg);border:1px solid var(--edge);border-radius:4px;padding:9px 11px}
+button{font:inherit;font-weight:600;padding:10px 20px;border:1px solid var(--ink);border-radius:4px;background:var(--ink);color:var(--on);cursor:pointer;margin:6px 8px 0 0}button:hover{opacity:.86}
+#no{background:none;color:inherit;border-color:var(--edge)}button:disabled{opacity:.6}:focus-visible{outline:2px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 6px var(--mark)}
 button[aria-busy=true]::before{content:"";display:inline-block;width:13px;height:13px;margin-right:8px;vertical-align:-1px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:turn .8s linear infinite}
 @keyframes turn{to{transform:rotate(1turn)}}
-svg{display:block;width:64px;height:64px;margin:0 0 18px}svg *{fill:none;stroke:var(--line);stroke-width:2}svg .hand{stroke:var(--accent);stroke-width:5;transform-origin:52px 52px;transform:rotate(38deg)}.wait svg .hand{animation:turn 1.6s linear infinite}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important}}
-.err{color:var(--bad);margin:12px 0 0;min-height:1.5em}
+p.err{color:var(--bad);font:inherit;margin:14px 0 0;min-height:1.5em}
 </style>
 </head>
 <body>
@@ -36,11 +36,12 @@ const M={
  allow:['Connect Claude to your studio?','Claude will be able to create films, and research, write and fact-check the films of '+esc(BOOT.email)+'. It cannot approve anything for you. Allow this only if you just started it yourself, in '+esc(BOOT.app)+'.','','Allow','Connecting Claude'],
  bad_request:['This cannot continue',esc(BOOT.why),'',''],
  no_database:['No database yet','Connect a Postgres database to this project in your host\'s settings, then deploy again.','','']}[BOOT.mode];
-document.querySelector('main').innerHTML=`<svg viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="49"/><circle cx="52" cy="52" r="37"/><path d="M52 0V104M0 52H104"/><path class="hand" d="M52 52V7"/></svg><h1>${M[0]}</h1><p>${M[1]}</p>${M[3]?`<form>${M[2]}<button>${M[3]}</button>${BOOT.mode==='allow'?'<button type="button" id="no">Cancel</button>':''}<p class="err" role="alert"></p></form>`:''}`;
+document.querySelector('main').innerHTML=`<h1>${M[0]}</h1><p>${M[1]}</p>${M[3]?`<form>${M[2]}<button>${M[3]}</button>${BOOT.mode==='allow'?'<button type="button" id="no">Cancel</button>':''}<p class="err" role="alert"></p></form>`:''}`;
+document.body.className=BOOT.mode==='login'?'':'long';
 const f=document.querySelector('form'),send=(to,body)=>fetch(to,{method:'POST',headers:{'X-Studio-Token':'web','Content-Type':'application/json'},body:JSON.stringify(body)});
 const answer=async allow=>{const r=await send('/authorize',{allow,request:BOOT.request}),d=await r.json();if(r.ok)location.href=d.to;else throw Error(d.error)};
 const no=document.querySelector('#no');if(no)no.onclick=()=>answer(false).catch(e=>f.querySelector('.err').textContent=e.message);
-if(f)f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button'),err=f.querySelector('.err'),wait=y=>{b.disabled=y;b.textContent=y?M[4]:M[3];y?b.setAttribute('aria-busy','true'):b.removeAttribute('aria-busy');document.querySelector('main').className=y?'wait':''};wait(true);err.textContent='';
+if(f)f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button'),err=f.querySelector('.err'),wait=y=>{b.disabled=y;b.textContent=y?M[4]:M[3];y?b.setAttribute('aria-busy','true'):b.removeAttribute('aria-busy')};wait(true);err.textContent='';
   if(BOOT.mode==='allow'){try{await answer(true)}catch(x){err.textContent=x.message;wait(false)}return}
   const body=Object.fromEntries(new FormData(f));if(BOOT.mode==='join')body.token=location.hash.slice(1);
   try{const r=await send('/auth/'+BOOT.mode,body);

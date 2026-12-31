@@ -649,3 +649,14 @@ def test_a_film_with_the_users_own_claude(plan):
     site.post(f"/api/projects/{p}/gate/DELIVERY", {"decision": "APPROVED", "limitations": "Accepted"})
     assert "delivered" in l.call("begin_work", film=p)
     assert not Claude.calls                                             # nothing went to the paid service
+
+
+def test_pages_bring_their_own_typefaces(site):
+    r = site.app.test_client().get("/")
+    names = set(re.findall(r"/fonts/([a-z-]+)\.woff2", r.get_data(as_text=True)))
+    assert names and "font-src 'self'" in r.headers["Content-Security-Policy"]
+    for n in names:
+        f = site.app.test_client().get(f"/fonts/{n}.woff2")
+        assert f.status_code == 200 and f.data[:4] == b"wOF2" and "max-age" in f.headers["Cache-Control"]
+    for bad in ("nothing", "..%2F..%2Fui", "OFL-Literata.txt"):
+        assert site.app.test_client().get(f"/fonts/{bad}.woff2").status_code == 404

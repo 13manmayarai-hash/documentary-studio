@@ -61,7 +61,7 @@ def reply(body, code=200):
 
 @app.after_request
 def headers(r):
-    r.headers["Cache-Control"] = "no-store"
+    r.headers.setdefault("Cache-Control", "no-store")
     r.headers["X-Content-Type-Options"] = "nosniff"
     r.headers["X-Frame-Options"] = "DENY"
     r.headers["Referrer-Policy"] = "no-referrer"
@@ -112,11 +112,11 @@ def user():
 
 def html(name, start):
     nonce = secrets.token_urlsafe(16)
-    text = export.page(start) if name == "app" else (Path(__file__).parent / name).read_text("utf-8").replace(
-        "/*BOOT*/null", json.dumps(start).replace("<", "\\u003c"))
+    text = export.page(start, linked=True) if name == "app" else (Path(__file__).parent / name).read_text("utf-8").replace(
+        "/*FONTS*/", export.font_css(linked=True)).replace("/*BOOT*/null", json.dumps(start).replace("<", "\\u003c"))
     r = Response(text.replace("<script>", f'<script nonce="{nonce}">', 1), content_type="text/html; charset=utf-8")
     r.headers["Content-Security-Policy"] = (
-        f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; "
+        f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; font-src 'self'; "
         "form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
     return r
 
@@ -139,6 +139,15 @@ def home():
         return html("login.html", {"mode": "login" if owner else "setup"})
     return html("app", {"token": "web", "web": {"email": u["email"], "admin": bool(u["is_admin"]), "part": PART,
                                                 "agents": bool(os.environ.get("ANTHROPIC_API_KEY"))}, **boot()})
+
+
+@app.get("/fonts/<name>.woff2")
+def font(name):
+    files = {f.stem: f for f in export.FONTS.glob("*.woff2")}       # only what is there, whatever the name says
+    if name not in files:
+        raise Status(404, "Not found")
+    return Response(files[name].read_bytes(), content_type="font/woff2",
+                    headers={"Cache-Control": "public, max-age=2592000"})
 
 
 @app.get("/join")

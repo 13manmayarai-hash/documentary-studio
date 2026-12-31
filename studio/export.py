@@ -1,4 +1,5 @@
 """Write the project folder: portable JSON, CSV and Markdown generated from the database."""
+import base64
 import csv
 import io
 import json
@@ -340,8 +341,29 @@ def view(st, p):
     }
 
 
-def page(boot):
-    html = (Path(__file__).parent / "ui.html").read_text(encoding="utf-8")
+FONTS = Path(__file__).parent / "fonts"
+# The extended files hold the letters of names such as "Łódź". A browser asks for them only when a page needs them.
+_EXT = "U+100-130,U+132-151,U+154-1DC,U+1E6-1FA,U+1FC-21B,U+1E00-1E9F,U+1EF2-1EF9"
+_FACES = (("Libre Franklin", "franklin", "100 900", None), ("Libre Franklin", "franklin-ext", "100 900", _EXT),
+          ("Literata", "literata", "200 900", None), ("Literata", "literata-ext", "200 900", _EXT),
+          ("Courier Prime", "courier", "400", None))
+
+
+def font_css(linked=False):
+    """The page's typefaces: links on the hosted site, and inside the page where it must work as a single file."""
+    out = []
+    for family, name, weight, letters in _FACES:
+        if letters and not linked:
+            continue
+        src = f"/fonts/{name}.woff2" if linked else \
+            "data:font/woff2;base64," + base64.b64encode((FONTS / f"{name}.woff2").read_bytes()).decode()
+        out.append(f'@font-face{{font-family:"{family}";font-weight:{weight};font-display:swap;'
+                   f'src:url({src}) format("woff2"){";unicode-range:" + letters if letters else ""}}}')
+    return "\n".join(out)
+
+
+def page(boot, linked=False):
+    html = (Path(__file__).parent / "ui.html").read_text(encoding="utf-8").replace("/*FONTS*/", font_css(linked))
     return html.replace("/*BOOT*/null", json.dumps(boot, ensure_ascii=False).replace("<", "\\u003c"))
 
 
