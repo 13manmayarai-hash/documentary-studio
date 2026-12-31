@@ -39,7 +39,7 @@ The same studio can run on your own domain, with sign-in. The films, their evide
 
 ### The public pages
 
-The site has a home page, prices, a starting guide, a privacy policy and terms at `/home`, `/pricing`, `/start-here`, `/privacy` and `/terms`. Until they are finished only the owner can open them, and a visitor to `/` gets the sign-in page. A yellow bar on each page lists what is missing. The privacy policy and terms open as soon as `web/details.py` is complete, and nobody can sign up before that. To open the rest, also approve the prices in `web/plans.py` by setting `PROPOSED = False`, and have a lawyer read the privacy policy and terms.
+The site has a home page, prices, a starting guide, a privacy policy and terms at `/home`, `/pricing`, `/start-here`, `/privacy` and `/terms`. Until they are finished only the owner can open them, and a visitor to `/` gets the sign-in page. A yellow bar on each page lists what is missing. The privacy policy and terms open as soon as `web/details.py` is complete, and nobody can sign up before that. The rest also needs Script Check, and approved prices (`PROPOSED = False` in `web/plans.py`). Have a lawyer read the privacy policy and terms first.
 
 ### Use your Claude plan
 
