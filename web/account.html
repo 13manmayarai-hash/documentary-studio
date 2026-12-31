@@ -32,7 +32,7 @@ const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>
 const send=async(to,body)=>{const r=await fetch(to,body===undefined?{}:{method:'POST',headers:{'X-Studio-Token':'web','Content-Type':'application/json'},body:JSON.stringify(body)});
   if(r.status===401&&body===undefined){location.replace('/login');throw Error('Sign in again')}
   const d=await r.json().catch(()=>({error:'The site did not answer. Try again in a moment.'}));if(!r.ok)throw Error(d.error);return d};
-const day=t=>new Date(t).toLocaleDateString('en',{day:'numeric',month:'long',year:'numeric'}),mb=n=>n<1e5?'under 0.1 MB':(n/1e6).toFixed(n<1e7?1:0)+' MB';
+const day=t=>new Date(t).toLocaleDateString('en',{day:'numeric',month:'long',year:'numeric'}),mb=n=>n<1e5?'under 0.1 MB':n<1e9?(n/1e6).toFixed(n<1e7?1:0)+' MB':n/1e9%1?(n/1e9).toFixed(1)+' GB':n/1e9+' GB';
 const n=(x,w)=>`${x} ${w}${x===1?'':'s'}`,q=new URLSearchParams(location.search),P=BOOT.plans;
 $('#who').textContent=`Signed in as ${BOOT.email}`;
 const holds={check:`One script checked line by line, up to ${P.check.words.toLocaleString('en')} words. Corrected versions of it are checked again for free.`,
@@ -44,7 +44,7 @@ function plan(s){
   return`<section><h2>Your plan: ${esc(s.name)}</h2>${late?'<p><mark>Your last payment did not go through.</mark> Update your card to use this month\'s checks.</p>':''}<dl>
   <dt>Script checks</dt><dd>${c.left} left${paid&&c.from.plan?`, ${c.from.plan} of them until ${day(s.period_end)}`:''}</dd>
   <dt>Films</dt><dd>${s.films.limit===null?s.films.used+', no limit':`${s.films.used} of ${s.films.limit}`}</dd>
-  <dt>Storage</dt><dd>${mb(s.storage.used)} of ${s.storage.limit/1e6} MB</dd>
+  <dt>Storage</dt><dd>${mb(s.storage.used)} of ${mb(s.storage.limit)}</dd>
   ${paid?`<dt>${s.ends?'Ends':'Renews'}</dt><dd>${day(s.period_end)}</dd>`:''}</dl>
   ${s.status&&BOOT.payments?`<button data-pay class="${late?'':'quiet'}">Manage payment</button> <span class="sm dim">Card, invoices and cancelling, on Stripe's page</span>`:''}</section>
   <section><h2>${paid?'Need more checks?':'Get more'}</h2>${BOOT.payments?'':'<p class="dim">Payments are not open yet.</p>'}${BOOT.payments==='test'?'<p><mark>Test mode.</mark> No real money moves. Use Stripe\'s test card.</p>':''}${paid?'':offer('studio','Choose Studio')}${offer('check','Buy one check')}${BOOT.payments?'<p class="err" id="buyerr" role="alert"></p>':''}</section>`}
