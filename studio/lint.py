@@ -1,7 +1,7 @@
 """Script parsing and the checks a machine can do reliably. Judgement stays with the fact-checker."""
 import re
 
-from . import textmatch
+from . import textmatch, voice
 
 # Cues a line may carry: "> shot: slow aerial push-in"
 CUES = ("visual", "shot", "camera", "text", "graphic", "map", "archival", "asset", "transition", "duration", "opens",
@@ -13,10 +13,6 @@ _HEDGE = re.compile(r"\b(may|might|could|perhaps|possibl[ey]|probabl[ey]|likely|
                     r"unclear|unknown|uncertain|unproven|no record|never established|don't know|do not know|"
                     r"cannot (?:say|know|prove)|one (?:theory|explanation|account)|"
                     r"(?:some|several|other) (?:accounts|historians|witnesses|researchers))\b", re.I)
-_CLICHES = ("little did they know", "little did he know", "little did she know", "in a world where", "buckle up",
-            "but here's the thing", "what happened next will", "you won't believe", "changed everything",
-            "changed the world forever", "let that sink in", "tapestry", "delve into", "shocked the world",
-            "the rest is history")
 ASSET = re.compile(r"VIS-\d+")
 BREATH = 30         # more words than this in one sentence are hard to say in one go
 QUIET = 60          # seconds of film that may pass with no question open
@@ -138,6 +134,7 @@ def lint_script(st, p):
     attested = [textmatch.squash(e["excerpt"]) for x in ev.values() for e in x
                 if e["match_status"] == "HUMAN_ATTESTED"]
     seen = {}
+    out += voice.check(st.sentences(p))
     for x in st.sentences(p):
         sid, text, cs = x["id"], x["text"], [claims[c] for c in x["claim_ids"]]
         for q in _QUOTE.findall(text):
@@ -167,9 +164,8 @@ def lint_script(st, p):
             for n in sorted(_numbers(text) - known):
                 flag("WARN", "NUMBER_NOT_IN_EVIDENCE", f"{n} does not appear in the cited claims or excerpts", sid)
         low = text.casefold()
-        for c in _CLICHES:
-            if c in low:
-                flag("WARN", "CLICHE", f"Stock phrase: \"{c}\"", sid)
+        for c in voice.stock_phrases(text):
+            flag("WARN", "CLICHE", f"Stock phrase: \"{c}\"", sid)
         if len(text.split()) > BREATH:
             flag("WARN", "LONG_SENTENCE", f"{len(text.split())} words. Hard to say in one breath, so split it", sid)
         if low in seen:
