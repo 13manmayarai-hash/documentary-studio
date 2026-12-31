@@ -1,6 +1,7 @@
 """Script Check. The splitting runs anywhere; the rest needs the hosted site's test database, like test_web.py."""
 import base64
 import io
+import os
 import re
 import zipfile
 
@@ -106,6 +107,9 @@ def job(plan):  # noqa: F811
     return j
 
 
+HOSTED = pytest.mark.skipif(not os.environ.get("STUDIO_TEST_PG"), reason="set STUDIO_TEST_PG to test the hosted site")
+
+
 def finish(j):
     j.find(1, "SOURCE_FOUND", passages=[q(CLOSED)])
     j.find(2, "SOURCE_FOUND", passages=[q(RIVETS)])
@@ -116,6 +120,7 @@ def finish(j):
            correction="It reopened on 9 March 1951.")
 
 
+@HOSTED
 def test_a_check_from_paste_to_report(job):
     assert "UNFINISHED" in job.words().upper() and "6 of 6 lines have not been checked" in job.words()
     finish(job)
@@ -131,6 +136,7 @@ def test_a_check_from_paste_to_report(job):
     assert "Every line" in job.link.call("begin_script_check", bad=True, check=job.p)
 
 
+@HOSTED
 def test_a_finding_cannot_say_more_than_was_done(job):
     refuse = lambda n, f, why, **k: why in job.find(n, f, bad=True, **k) or pytest.fail(job.find(n, f, bad=True, **k))  # noqa: E731
     refuse(1, "SOURCE_FOUND", "quote the passage")
@@ -151,12 +157,14 @@ def test_a_finding_cannot_say_more_than_was_done(job):
     assert job.view()["tally"]["PENDING"] == 6
 
 
+@HOSTED
 def test_a_batch_is_saved_whole_or_not_at_all(job):
     job.do("record_findings", bad=True, items=[{"line_id": "L-004", "finding": "NOTHING_TO_CHECK"},
                                               {"line_id": "L-001", "finding": "SOURCE_FOUND"}])
     assert job.view()["tally"]["PENDING"] == 6
 
 
+@HOSTED
 def test_a_withdrawn_source_takes_its_findings_along(job):
     finish(job)
     job.do("withdraw_record", kind="source", id="SRC-001", reason="A forgery")
@@ -164,6 +172,7 @@ def test_a_withdrawn_source_takes_its_findings_along(job):
     assert v["tally"]["PENDING"] == 3 and not v["done"]
 
 
+@HOSTED
 def test_a_corrected_version_is_checked_again_where_it_changed(job):
     finish(job)
     rev = lambda b, code=200: job.site.post(f"/api/checks/{job.p}/script", {"body": b}, code)  # noqa: E731
@@ -179,6 +188,7 @@ def test_a_corrected_version_is_checked_again_where_it_changed(job):
     assert "different script" in rev(other, 400)["error"]
 
 
+@HOSTED
 def test_only_its_owner_opens_a_check(job):
     c, _ = job.site.guest()
     for path in ("", "/report"):
@@ -195,6 +205,7 @@ def test_only_its_owner_opens_a_check(job):
     job.site.post("/api/checks", {"title": "x", "body": "A line."}, 403, headers={})
 
 
+@HOSTED
 def test_a_check_is_not_a_film_and_a_film_is_not_a_check(job):
     assert job.site.get("/api/projects").get_json() == []
     job.site.get(f"/api/projects/{job.p}", 404)
@@ -207,6 +218,7 @@ def test_a_check_is_not_a_film_and_a_film_is_not_a_check(job):
     assert "no tool" in job.link.call("get_lines", bad=True, job=key)
 
 
+@HOSTED
 def test_the_owners_file_and_answer_are_shown_as_theirs(job):
     data = base64.b64encode(b"Interview: the mayor told us that he took a bribe to open the bridge again.").decode()
     s = job.site.post(f"/api/checks/{job.p}/source", {"title": "Interview", "source_type": "PRIMARY", "name": "a.txt", "data": data})
@@ -219,6 +231,7 @@ def test_the_owners_file_and_answer_are_shown_as_theirs(job):
     assert len(job.view()["sources"]) == 4                              # a file nobody can read is not kept
 
 
+@HOSTED
 def test_a_new_conversation_takes_over_and_limits_hold(job):
     old = job.job
     job.begin()
@@ -230,6 +243,7 @@ def test_a_new_conversation_takes_over_and_limits_hold(job):
     assert job.view()["run"]["status"] == "STOPPED"
 
 
+@HOSTED
 def test_a_check_is_paid_for_once_when_work_starts(plan, monkeypatch):  # noqa: F811
     from web import checks
     taken = []
