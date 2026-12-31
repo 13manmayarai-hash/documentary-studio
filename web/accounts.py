@@ -227,6 +227,8 @@ def remove(st, user_id):
         n = st.one("SELECT count(*) AS n FROM films WHERE user_id=?", user_id)["n"]
         owner = st.one("SELECT id FROM users WHERE is_admin=1")["id"]
         st.con.execute("UPDATE films SET user_id=? WHERE user_id=?", (owner, user_id))
+        for p in plans.projects(st, user_id):       # what is left are script checks, which only their maker may open
+            erase_project(st, p)
         st.con.execute("DELETE FROM users WHERE id=?", (user_id,))
     return {"message": f"Removed. Their films are now yours: {n}" if n else "Removed"}
 
