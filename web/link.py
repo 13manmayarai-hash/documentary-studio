@@ -12,7 +12,7 @@ from urllib.parse import urlencode, urlsplit
 from studio.core import StudioError, now
 from studio.schema import FC, RD, SA, US
 
-from . import runner, tools
+from . import checks, runner, tools
 from .accounts import digest
 
 ACCESS_HOURS, REFRESH_DAYS, CODE_MINUTES = 12, 90, 5
@@ -141,7 +141,8 @@ def disconnect(st, user_id):
     with st.tx():
         st.con.execute("DELETE FROM oauth WHERE user_id=?", (user_id,))
         st.con.execute(f"UPDATE runs SET status='STOPPED',ended_at=?,note='Claude was disconnected' WHERE linked=1 AND "
-                       f"status IN {runner.ACTIVE} AND project IN (SELECT project FROM films WHERE user_id=?)", (now(), user_id))
+                       f"status IN {runner.ACTIVE} AND project IN (SELECT project FROM films WHERE user_id=? "
+                       "UNION SELECT project FROM checks WHERE user_id=?)", (now(), user_id, user_id))
     return {"message": "Disconnected. Claude can no longer open your films"}
 
 
@@ -245,13 +246,15 @@ OWN = {
     "create_film": ("Start a new documentary from a topic. Ask the user only if the topic could mean two subjects.",
                     tools.obj(["title", "topic"], title=S, topic=S, central_question=S, duration_minutes=S, audience=S,
                               visual_direction=S, language=S), create_film),
+    **checks.OWN,
     "begin_work": ("Take the next job on a film: research, writing or fact-checking. Returns your instructions and a job "
                    "key that the other tools need. Leave out role to take the step that is due.",
                    tools.obj(["film"], film=S, role=ROLE, note=S), begin_work),
 }
 HELP = ("Documentary Studio makes evidence-first documentaries. Use list_films or create_film, then begin_work, and follow the "
         "instructions it returns. Every other tool needs the job key from begin_work. The user approves the research, the "
-        "angle and the delivery on the site: never claim that they did.")
+        "angle and the delivery on the site: never claim that they did. To check a script that somebody already wrote, use "
+        "begin_script_check instead.")
 
 
 def catalogue():
@@ -260,7 +263,7 @@ def catalogue():
         s = {**s, "properties": {"job": S, **s["properties"]}, "required": ["job", *s["required"]]}
         who_ = "" if len(roles) == 3 else f" ({' and '.join(runner.NAMES[r] for r in roles)} only.)"
         out.append({"name": "finish_work" if n == "finish" else n, "description": d + who_, "inputSchema": s})
-    return out
+    return out + checks.catalogue()
 
 
 def call(st, u, name, args, site):
@@ -276,6 +279,8 @@ def call(st, u, name, args, site):
     if not isinstance(args, dict) or name == "finish":
         return f"There is no tool called {name}", True
     run = runner.by_token(st, args.get("job")) if isinstance(args.get("job"), str) else None
+    if run and run["linked"] and checks.mine(st, u, run["project"]):
+        return checks.call(st, run, name, {k: v for k, v in args.items() if k != "job"}, site)
     if not run or not run["linked"] or run["project"] not in [f["slug"] for f in _films(st, u)]:
         return "Refused: this job is not valid or has ended. Call begin_work to take a new one", True
     rest = {k: v for k, v in args.items() if k != "job"}

@@ -141,6 +141,11 @@ def home():
                                                 "agents": bool(os.environ.get("ANTHROPIC_API_KEY"))}, **boot()})
 
 
+from . import check_pages  # noqa: E402  the pages for Script Check use what is defined above
+
+app.register_blueprint(check_pages.pages)
+
+
 @app.get("/fonts/<name>.woff2")
 def font(name):
     files = {f.stem: f for f in export.FONTS.glob("*.woff2")}       # only what is there, whatever the name says

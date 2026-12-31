@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Script checks</title>
+<style>
+/*FONTS*/
+:root{--bg:#fff;--ink:#171717;--dim:#62625d;--line:#dbdbd7;--edge:#8b8b86;--soft:#f2f2f0;--on:#fff;--mark:#ffe45c;--onmark:#171717;--warn:#7a5000;--bad:#b3261e;--read:Literata,Charter,Georgia,serif}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--ink:#ecece9;--dim:#a5a59f;--line:#3b3b38;--edge:#77776f;--soft:#262625;--on:#161616;--mark:#f0cf3a;--warn:#e6ba5e;--bad:#ff9085}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Libre Franklin","Franklin Gothic Medium","Helvetica Neue",Arial,sans-serif}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;font-weight:800;letter-spacing:-.03em;margin:0 0 14px;text-wrap:balance}h2{font-size:21px;font-weight:750;letter-spacing:-.01em;margin:44px 0 12px}
+p{margin:0 0 10px;max-width:68ch}a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--dim);overflow-wrap:anywhere}
+button,input,textarea,select{font:inherit;color:inherit}
+button,.btn{display:inline-block;border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:7px 14px;cursor:pointer;font-weight:550;text-decoration:none}button:hover,.btn:hover{border-color:var(--ink)}
+button.main,.btn.main{background:var(--ink);color:var(--on);border-color:var(--ink)}button:disabled{opacity:.5}
+button.text{border:0;background:none;padding:0;color:var(--dim);font-size:13px;text-decoration:underline;text-underline-offset:3px}button.text:hover{color:var(--ink)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 6px var(--mark)}
+label{display:block;font-weight:550;font-size:14px;margin:0 0 16px}input,textarea,select{display:block;width:100%;margin-top:4px;font-weight:400;background:var(--bg);border:1px solid var(--edge);border-radius:4px;padding:8px 10px}
+textarea.long{min-height:340px;font:17px/1.6 var(--read);resize:vertical}
+header{display:flex;gap:20px;align-items:center;min-height:52px;padding:0 28px;border-bottom:1px solid var(--line)}header a{text-decoration:none;font-weight:550;color:var(--dim)}header a:hover{color:var(--ink)}header a:first-child{font-weight:800;color:var(--ink)}
+main{max-width:1160px;margin:0 auto;padding:36px 28px 90px}
+.dim{color:var(--dim)}.sm{font-size:13px}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:18px 0 0}
+.need{border-top:2px solid var(--ink);padding:20px 0 0;margin:28px 0 0}.need h2{margin:0 0 8px}mark{background:var(--mark);color:var(--onmark);padding:.04em .22em;margin-left:-.22em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.copy{display:flex;gap:10px;align-items:center;max-width:680px}.copy code{flex:1;min-width:0;padding:9px 12px;background:var(--soft);font:15px/1.4 "Courier Prime","Courier New",monospace;overflow-wrap:anywhere}
+.list{list-style:none;padding:0;margin:0}.list a{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 24px;padding:15px 0;border-top:1px solid var(--line);text-decoration:none}.list a:hover strong{text-decoration:underline;text-underline-offset:3px}
+.tally{display:flex;flex-wrap:wrap;gap:6px 26px;padding:14px 0;margin:28px 0 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.tally button{border:0;border-radius:0;padding:4px 0;background:none;color:var(--dim);font-weight:450;border-bottom:2px solid transparent}.tally b{color:var(--ink);margin-right:5px;font-variant-numeric:tabular-nums}.tally button:hover{color:var(--ink)}.tally button[aria-pressed=true]{color:var(--ink);font-weight:700;border-color:var(--ink)}
+/* The script reads down the middle. Line numbers stand in the left margin, and what supports a line in the right one. */
+.l{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1fr);gap:0 26px;padding:13px 0;border-top:1px solid var(--line)}.l .n{font-size:13px;line-height:29px;color:var(--dim);font-variant-numeric:tabular-nums}.l .t{font:18px/1.6 var(--read);max-width:56ch}
+.l .w{font-size:14px}.l .w strong{display:block;line-height:28px}.l q{display:block;font:15px/1.5 var(--read);quotes:"\201c" "\201d"}.l .w p{margin:0 0 8px}
+form.box{max-width:760px}.err{color:var(--bad);white-space:pre-wrap}.err:empty{display:none}
+details{margin:22px 0 0}summary{cursor:pointer;font-weight:550}details form{margin-top:14px}
+@media(max-width:760px){header,main{padding-left:18px;padding-right:18px}.l{grid-template-columns:26px minmax(0,1fr);gap:0 10px}.l .w{grid-column:2;margin-top:4px}.list a{grid-template-columns:minmax(0,1fr)}.copy{flex-wrap:wrap}.copy code{flex-basis:100%}}
+</style>
+</head>
+<body>
+<header><a href="/checks">Script Check</a><a href="/">Films</a></header>
+<main id="main"></main>
+<script>
+const BOOT=/*BOOT*/null;
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const many=(n,w)=>`${n.toLocaleString('en')} ${w}${n===1?'':'s'}`;
+const day=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+const TONE={CONTRADICTED:'bad',NO_SOURCE:'bad',DISPUTED:'warn',NEEDS_CAVEAT:'warn'},KIND={PRIMARY:'An original document or recording',SECONDARY:'A report or article about it',SPECIALIST:'Specialist work, such as a study',TERTIARY:'An encyclopedia or summary'};
+let V=null,L=null,SHOW='',timer;
+async function api(path,body){const r=await fetch('/api/checks'+path,{method:body?'POST':'GET',headers:{'X-Studio-Token':'web',...(body?{'Content-Type':'application/json'}:{})},body:body&&JSON.stringify(body)});
+  const d=await r.json().catch(()=>({error:'The site did not answer. Try again in a moment.'}));if(r.status===401)location.href='/';if(!r.ok)throw Error(d.error);return d}
+const b64=f=>new Promise((ok,no)=>{if(f.size>3e6)return no(Error('Files here can be up to 3 MB'));const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]||'');r.onerror=()=>no(Error('The file could not be read'));r.readAsDataURL(f)});
+const say=p=>`Use Documentary Studio to check my script ${p}`;
+const copy=t=>`<div class="copy"><code>${esc(t)}</code><button data-copy="${esc(t)}">Copy</button></div>`;
+const connect=()=>`<ol><li>In Claude, open the settings for connectors and add a custom connector.</li><li>Paste this address, then sign in when Claude asks you to.</li></ol>${copy(L.url)}`;
+
+function home(){document.title='Script checks';$('#main').innerHTML=`<h1>Check a finished script</h1>
+<p>Paste a script that is already written. Your own Claude looks for a source behind every line, and you get a report that shows the source, or the problem, line by line.</p>
+<form class="box" id="new" style="margin-top:26px"><label>Title<input name="title" maxlength="200" required></label>
+<label>Script<textarea name="body" class="long" required aria-describedby="hint"></textarea></label>
+<p class="sm dim" id="hint">Up to ${BOOT.words.toLocaleString('en')} words. Start a section heading with #. Headings are not checked.</p>
+<label>Or open a file: Word (.docx), .txt or .md<input type="file" id="file" accept=".docx,.txt,.md"></label>
+<p class="err" role="alert"></p><button class="main">Save script</button></form>
+${L.checks.length?`<h2>Your scripts</h2><ul class="list">${L.checks.map(c=>`<li><a href="#${esc(c.id)}"><strong>${esc(c.title)}</strong><span class="${c.done?'dim':''}">${esc(c.status)}</span></a></li>`).join('')}</ul>`:''}`}
+
+function why(x){const f=x.finding;if(!f)return'<strong class="dim">Not checked yet</strong>';
+  return `<strong class="${TONE[f.finding]||''}">${esc(V.labels[f.finding])}</strong>`+f.passages.map(q=>{const s=V.sources[q.source_id]||{};
+    return `<q>${esc(q.passage)}</q><p class="sm dim">${q.stance==='CONTRADICTS'&&f.finding!=='CONTRADICTED'?'<b>Against.</b> ':''}${/^https?:/i.test(s.url||'')?`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>`:esc(s.title)}${q.page?', p. '+q.page:''}. ${q.method==='IMPORT'?'Your own file':'Saved '+day(q.retrieved_at)}</p>`}).join('')
+  +(f.finding==='NO_SOURCE'?`<p class="sm dim">Searched for: ${esc(f.search_ids.map(i=>V.searches[i]||i).join('; '))}</p>`:'')+(f.notes?`<p>${esc(f.notes)}</p>`:'')
+  +(f.correction?`<p><b>Suggested:</b> ${esc(f.correction)}</p>`:'')+(f.legal?`<p class="warn"><b>For a lawyer:</b> ${esc(f.legal)}</p>`:'')}
+const answer=x=>(x.reply?`<p><b>Your answer:</b> ${esc(x.reply)}</p>`:'')+(x.finding&&x.finding.finding!=='NOTHING_TO_CHECK'?`<button class="text" data-reply="${x.id}">${x.reply?'Change your answer':'Answer this'}</button>`:'');
+const COUNT=()=>[...Object.entries(V.labels),['PENDING','Not checked yet']].filter(([k])=>V.tally[k]);
+function rows(){let sec='';return V.lines.filter(x=>!SHOW||(SHOW==='LEGAL'?x.finding?.legal:(x.finding?.finding||'PENDING')===SHOW)).map(x=>`${x.section!==sec?(sec=x.section,`<h2>${esc(sec)}</h2>`):''}<div class="l" id="${x.id}"><span class="n">${x.number}</span><div class="t">${esc(x.text)}</div><div class="w">${why(x)}${answer(x)}</div></div>`).join('')}
+const working=()=>V.run&&['STARTING','RUNNING','PAUSED'].includes(V.run.status);
+function next(){if(working())return`<div class="need"><h2>Claude is checking the script</h2><p>Findings appear here as they are saved. If you closed that conversation, stop it here and start again.</p><button data-stop>Stop</button></div>`;
+  if(!V.tally.PENDING)return'';
+  return`<div class="need"><h2><mark>${V.lines.length===V.tally.PENDING?'Start the check in Claude':'Continue the check in Claude'}</mark></h2>${L.connected?'':`<p>First connect Claude to this site. You do it once.</p>${connect()}`}<p style="margin-top:14px">In a new Claude conversation, with web search switched on, say:</p>${copy(say(V.id))}<p class="sm dim" style="margin-top:10px">This uses your own Claude plan. A long script can take more than one conversation. What is saved stays saved.</p></div>`}
+function one(){document.title=V.title;const legal=V.lines.filter(x=>x.finding?.legal).length;
+ $('#main').innerHTML=`<h1>${esc(V.title)}</h1><p class="${V.done||!V.started?'':'bad'}"><b>${esc(V.started?V.status:'Not started')}.</b> <span class="dim">Version ${V.version}, ${many(V.words,'word')}, ${many(V.lines.length,'line')}.</span></p>
+ ${V.started?`<div class="acts"><a class="btn ${V.done?'main':''}" href="/api/checks/${esc(V.id)}/report" download>Download ${V.done?'the report':'the unfinished report'} (Word)</a></div>`:''}${next()}
+ ${V.run?.report?`<details><summary>What Claude reported</summary><p style="white-space:pre-wrap;margin-top:10px">${esc(V.run.report)}</p></details>`:''}
+ <details id="fix"><summary>Paste a corrected version</summary><form id="revise"><p>Lines in paragraphs you did not touch keep their findings. The others are checked again, as part of the same check.</p><label>Script<textarea name="body" class="long" required></textarea></label><p class="err" role="alert"></p><button class="main">Save the new version</button></form></details>
+ <details><summary>Add a source of your own</summary><form class="box" id="source"><p>For something Claude cannot open: a paywalled article, a court file, an interview transcript. The report says that the file came from you.</p><label>What it is called<input name="title" required maxlength="300"></label><label>Author or organisation<input name="author" maxlength="200"></label><label>Its date<input name="document_date" maxlength="40"></label><label>What kind of source<select name="source_type">${Object.entries(KIND).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label><label>File, up to 3 MB: PDF, .txt or a saved web page<input type="file" name="file" required accept=".pdf,.txt,.html,.htm,.md"></label><p class="err" role="alert"></p><button class="main">Add source</button></form></details>
+ <div class="tally" role="group" aria-label="Show lines"><button data-show="" aria-pressed="${!SHOW}"><b>${V.lines.length}</b>All lines</button>${COUNT().map(([k,v])=>`<button data-show="${k}" aria-pressed="${SHOW===k}"><b class="${TONE[k]||''}">${V.tally[k]}</b>${v}</button>`).join('')}${legal?`<button data-show="LEGAL" aria-pressed="${SHOW==='LEGAL'}"><b class="warn">${legal}</b>For a lawyer</button>`:''}</div>
+ <div id="rows">${rows()}</div>`;$('#revise textarea').value=V.body}
+async function load(quiet){clearTimeout(timer);const p=location.hash.slice(1);if(!quiet){SHOW='';$('#main').innerHTML='<p class="dim" role="status">Opening</p>'}
+  try{const before=JSON.stringify(V);[L,V]=await Promise.all([api(''),p?api('/'+encodeURIComponent(p)):null]);if(p!==location.hash.slice(1))return;
+    if(!quiet||JSON.stringify(V)!==before){const y=scrollY;p?one():home();if(quiet)scrollTo(0,y)}if(p)watch()}
+  catch(e){if(!quiet)$('#main').innerHTML=`<p class="err" role="alert">${esc(e.message)}</p><a href="/checks">All scripts</a>`;else watch()}}
+// Follow a check that is running, but never redraw under somebody who is typing.
+function watch(){clearTimeout(timer);timer=setTimeout(()=>document.querySelector('details[open]')||$('#answer')||document.hidden||/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)?watch():load(true),working()?8000:25000)}
+addEventListener('hashchange',()=>load());
+async function send(f,fn){const b=f.querySelector('button.main'),e=f.querySelector('.err');e.textContent='';b.disabled=true;try{await fn()}catch(x){e.textContent=x.message;b.disabled=false}}
+document.addEventListener('change',async e=>{if(e.target.id!=='file'||!e.target.files[0])return;const file=e.target.files[0],f=$('#new'),err=f.querySelector('.err');err.textContent='';
+  try{f.body.value=/\.docx$/i.test(file.name)?(await api('/read',{data:await b64(file)})).text:await file.text();if(!f.title.value)f.title.value=file.name.replace(/\.\w+$/,'')}catch(x){err.textContent=x.message}});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f));send(f,async()=>{
+  if(f.id==='new')location.hash=(await api('',{title:d.title,body:d.body})).id;
+  if(f.id==='revise'){await api(`/${V.id}/script`,{body:d.body});await load()}
+  if(f.id==='source'){const{file,...rest}=d;await api(`/${V.id}/source`,{...rest,name:file.name,data:await b64(file)});await load()}
+  if(f.id==='answer'){await api(`/${V.id}/reply`,{line_id:f.dataset.line,text:d.text});f.remove();await load(true)}})});
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.copy){await navigator.clipboard.writeText(b.dataset.copy);b.textContent='Copied';setTimeout(()=>b.textContent='Copy',2000)}
+  if('show'in b.dataset){SHOW=b.dataset.show;document.querySelectorAll('[data-show]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#rows').innerHTML=rows()}
+  if('stop'in b.dataset){b.disabled=true;await api(`/${V.id}/stop`,{}).catch(()=>{});load(true)}
+  if(b.dataset.reply){$('#answer')?.remove();const x=V.lines.find(l=>l.id===b.dataset.reply);b.insertAdjacentHTML('afterend',`<form id="answer" data-line="${x.id}" style="margin-top:8px"><label>Your answer goes into the report, beside the finding. It does not change the finding.<textarea name="text" rows="3" maxlength="2000">${esc(x.reply||'')}</textarea></label><p class="err" role="alert"></p><button class="main">Save answer</button></form>`);$('#answer textarea').focus()}});
+load();
+</script>
+</body>
+</html>
