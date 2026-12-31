@@ -481,12 +481,9 @@ def test_removing_people(shop):
 
 def test_script_checks_of_an_invited_person_go_with_them(shop):
     c, _ = shop.guest()
-    film, check, who = shop.film(c=c), shop.film(title="A check", c=c), uid(GUEST)
-    st = db()
-    st.con.execute("DELETE FROM films WHERE project=?", (check,))
-    st.con.execute("CREATE TABLE IF NOT EXISTS checks (project TEXT PRIMARY KEY, user_id TEXT NOT NULL)")
-    st.con.execute("INSERT INTO checks(project,user_id) VALUES(?,?)", (check, who))
-    st.close()
+    film, who = shop.film(c=c), uid(GUEST)
+    check = shop.post("/api/checks", {"title": "A check", "body": "One line. Another line."}, c=c)["id"]
+    assert rows_with(check)
     shop.post(f"/api/people/{who}/remove")
     shop.get(f"/api/projects/{film}")
     assert rows_with(check) == []
