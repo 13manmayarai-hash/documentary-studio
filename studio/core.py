@@ -808,9 +808,9 @@ class Studio:
                     raise StudioError(f"The script cites {c}, which does not exist")
                 if self.get(p, "claim", c)["withdrawn"]:
                     raise StudioError(f"The script cites {c}, which has been withdrawn")
-        for l in parsed["loops"]:
-            if not self.exists(p, l["loop_id"]):
-                raise StudioError(f"The script refers to {l['loop_id']}, which does not exist")
+        for x in [l["loop_id"] for l in parsed["loops"]] + [m["value"] for m in parsed["marks"] if m["mark"] == "advances"]:
+            if not self.exists(p, x):
+                raise StudioError(f"The script refers to {x}, which does not exist")
         with self.tx():
             prev = self.script(p)
             if prev and prev["body"] == body:
