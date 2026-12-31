@@ -6,14 +6,14 @@ from studio.core import StudioError
 
 from . import details, mail
 
-PROPOSED = True             # the prices are proposals until the owner decides. Payments stay in test mode until then
+PROPOSED = False            # the owner chose these prices on 2026-12-31. While True, no real payment can be taken
 CURRENCY = "usd"
 CHECK_WORDS = 15_000        # one script check covers one script up to this length, with free re-checks
 PLANS = {                   # price in whole dollars; per: "" free, "once", or "month"; films None: no limit
     "free": {"name": "Free", "price": 0, "per": "", "films": 1, "checks": 1, "words": CHECK_WORDS, "storage_mb": 50},
-    "check": {"name": "Single check", "price": 39, "per": "once", "films": 1, "checks": 1, "words": CHECK_WORDS,
+    "check": {"name": "Single check", "price": 19, "per": "once", "films": 1, "checks": 1, "words": CHECK_WORDS,
               "storage_mb": 50},
-    "studio": {"name": "Studio", "price": 79, "per": "month", "films": None, "checks": 4, "words": CHECK_WORDS,
+    "studio": {"name": "Studio", "price": 49, "per": "month", "films": None, "checks": 4, "words": CHECK_WORDS,
                "storage_mb": 2000},
 }
 PAID = ("active", "trialing", "past_due")       # past_due: the card failed and Stripe is still trying it

@@ -400,6 +400,7 @@ def test_a_lost_message_does_not_leave_a_plan_open_for_ever(shop):
 
 def test_real_payments_need_a_second_switch(shop, monkeypatch):
     from web import billing, plans
+    monkeypatch.setattr(plans, "PROPOSED", True)
     assert billing.mode() == "test"
     monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_live_x")
     assert billing.mode() is None
