@@ -97,4 +97,4 @@ Where the evidence is thin but nothing is broken, you can approve by writing dow
 
 - `web/` and `app.py`: the hosted site. It adds accounts, storage and the agent runner around the same rules.
 
-Run the tests with `python3 -m pytest -q`. To test the hosted site as well, install `requirements.txt` and set `STUDIO_TEST_PG` to a Postgres database that may be emptied. The same rules then run on both databases.
+Run the tests with `python3 -m pytest -q`. To test the hosted site as well, install `requirements.txt` and set `STUDIO_TEST_PG` to a Postgres database that may be emptied. The same rules then run on both databases. GitHub runs the tests both ways on every pull request.

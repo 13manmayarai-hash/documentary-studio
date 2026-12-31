@@ -331,6 +331,8 @@ class Studio:
                     self._stale(p, [rec["claim_id"]], role, f"{id} contradicts {rec['claim_id']}")
             self._check(p, kind, id)
             self.log(p, role, f"{kind}.add", id, data)
+            if kind == "asset":
+                self._reset(p, ["RIGHTS"], f"{id} was added")
             # Evidence for a claim that is itself waiting is decided together with that claim.
             if late and not (kind == "evidence" and not self.get(p, "claim", rec["claim_id"])["approved"]):
                 self._change(p, role, kind, id, "ADD", None, data, "Added after research approval", "PENDING")

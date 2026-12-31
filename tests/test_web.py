@@ -629,6 +629,18 @@ def test_a_film_with_the_users_own_claude(plan):
     job = l.begin(p)
     tool(job, "audit_sentences", items=items)
     tool(job, "decide_gate", gate="FACT_CHECK", decision="APPROVED")
+    assert json.loads(l.call("list_films"))[0]["next"] == "Fact-Checker"
+    tool(job, "decide_gate", gate="RIGHTS", decision="REJECTED", notes="No licence for VIS-001")
+    assert "the rights of some pictures" in l.call("finish_work", job=job, report="Rights are open.")
+    assert json.loads(l.call("list_films"))[0]["next"] == "waits for the user"      # a second check would change nothing
+    assert "the rights of some pictures" in l.call("begin_work", film=p)
+    site.post(f"/api/projects/{p}/record/asset/VIS-001", {"fields": {"creator": "The studio"}})
+    assert json.loads(l.call("list_films"))[0]["next"] == "Fact-Checker"
+    job = l.begin(p)
+    tool(job, "decide_gate", gate="RIGHTS", decision="REJECTED", notes="Still no licence")
+    site.post(f"/api/projects/{p}/record/asset", {"description": "Map", "media_type": "MAP", "nature": "ORIGINAL",
+                                                  "in_use": False})
+    assert json.loads(l.call("list_films"))[0]["next"] == "Fact-Checker"            # a new asset has to be looked at
     tool(job, "update_record", kind="asset", id="VIS-001", fields={
         "license": "OWN_WORK", "creator": "The studio", "rights_owner": "The studio", "commercial_use": "YES",
         "attribution_required": "NO", "verification_status": "CLEARED"})

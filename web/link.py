@@ -166,6 +166,10 @@ def _waiting(st, p, site):
     stage = st.stage(p)
     if stage == "DELIVERED":
         return "This film is delivered."
+    if stage == "RIGHTS":
+        return (f"The film waits for the user: the rights of some pictures or sounds are not cleared. On {site}, under Media, "
+                "they can add what is missing, mark an item as not used, or accept the risk. Then the Fact-Checker looks "
+                "again. Tell them, and stop here. You cannot accept a risk for them.")
     return (f"The film waits for the user's decision: {stage}. Only they can take it, on {site}. Tell them, and stop here. "
             "You cannot decide it for them.")
 
