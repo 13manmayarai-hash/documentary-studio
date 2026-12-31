@@ -29,7 +29,7 @@
 <section class="qas">
 {% for q, a in (
  ('Which Claude plan do I need?', 'Anthropic lets every plan add a connector like ours, and the free plan can hold one. Checking a long script can use a good part of your allowance, so try a short script first.'),
- ('What counts as one check?', 'One script. Fix the lines it finds, then check your new version again at no extra cost. A version that shares little with the first one counts as a new script.'),
+ ('What counts as one check?', 'One script, counted when Claude starts work on it, not when you paste it in. Fix the lines it finds, then check your new version again at no extra cost. A version that shares little with the first one counts as a new script.'),
  ('Is this instead of a human fact-checker?', 'For many videos it may be all you have the budget for. If a film accuses someone, hire a person as well, and a lawyer. The Editorial Freelancers Association puts <a href="https://the-efa.org/rates">typical fact-checking rates</a> at $50 to $60 an hour. A checker who starts from your report has the sources in front of them.')) %}
 <div class="qa"><h3>{{ q }}</h3><p>{{ a|safe }}</p></div>
 {% endfor %}
