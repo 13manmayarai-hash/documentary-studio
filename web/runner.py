@@ -164,6 +164,10 @@ def next_role(st, p):
     stage = st.stage(p)
     if stage == "RESEARCH" and not st.blockers(p, "RESEARCH")["hard"]:
         return None
+    # Sent back and no asset has changed since (a change reopens the gate): another check would end the same way.
+    if stage == "RIGHTS" and st.blockers(p, "RIGHTS")["hard"] and \
+            next(g for g in st.gates(p) if g["gate"] == "RIGHTS")["status"] == "REJECTED":
+        return None
     return {"RESEARCH": RD, "SELF_AUDIT": SA, "FACT_CHECK": FC, "RIGHTS": FC}.get(stage)
 
 
