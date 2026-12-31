@@ -4,7 +4,7 @@ import os
 
 from studio.core import StudioError
 
-from . import mail
+from . import details, mail
 
 PROPOSED = True             # the prices are proposals until the owner decides. Payments stay in test mode until then
 CURRENCY = "usd"
@@ -26,8 +26,9 @@ def public():
 
 
 def signups_open():
-    """Strangers can make an account only when the owner switched it on, and only if the site can send email."""
-    return os.environ.get("SIGNUPS") == "open" and mail.ready()
+    """Strangers can make an account only when the owner switched it on, only if the site can send email, and
+    never while the terms they must accept are unfinished."""
+    return os.environ.get("SIGNUPS") == "open" and mail.ready() and not details.missing()
 
 
 # ---------- who has what

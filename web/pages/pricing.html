@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Pricing | Documentary Studio{% endblock %}
+{% block about %}One free script check, then pay for one script or by the month.{% endblock %}
+{% block css %}
+.hero h1{max-width:16ch}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 44px;margin:0 0 56px}
+.plan{border-top:2px solid var(--ink);padding:18px 0 0;display:flex;flex-direction:column}
+.plan h2{font-size:19px;letter-spacing:-.01em;margin:0}.cost{font-size:54px;line-height:1.1;font-weight:800;letter-spacing:-.04em;margin:10px 0 0}.cost small{font-size:16px;font-weight:450;letter-spacing:0;color:var(--dim)}
+.plan>p{margin:8px 0 16px}.plan>.who{min-height:3.1em}.plan ul{list-style:none;padding:0;margin:0 0 22px}.plan li{border-top:1px solid var(--line);padding:9px 0}.plan .end{margin-top:auto}
+.qas{border:0;padding-top:0}.qa{border-top:1px solid var(--line);padding:16px 0 6px;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:4px 64px}.qa p{max-width:62ch}
+@media(max-width:820px){.plans{grid-template-columns:minmax(0,1fr);gap:40px}.plan>.who{min-height:0}.qa{grid-template-columns:minmax(0,1fr)}}
+{% endblock %}
+{% block main %}
+<div class="hero"><h1>Pay for a script, or by the month.</h1>
+<p class="lead">The checking runs in your own Claude account, which you pay Anthropic for separately. These prices cover the studio.</p></div>
+<div class="plans">
+{% for key, who, label in (('free', 'See a real report on your own script before you pay for one.' if plans.free.checks else 'Try the research side of the studio.', 'Start free'), ('check', 'For one film with a lot riding on it.', 'Buy one check'), ('studio', 'For a channel that publishes every month.', 'Choose ' ~ plans.studio.name)) %}{% set p = plans[key] %}
+<div class="plan"><h2>{{ p.name }}</h2>
+<p class="cost">{{ money(p) }}{% if p.per %} <small>{{ 'a month' if p.per == 'month' else 'once' }}</small>{% endif %}</p>
+<p class="who">{{ who }}</p>
+<ul>
+{% if p.checks %}<li>{{ p.checks }} script check{{ 's' if p.checks > 1 }}{{ ' a month' if p.per == 'month' }}</li><li>Up to {{ '{:,}'.format(p.words) }} words in a script</li><li>Re-check your revised versions of the same script</li><li>A Word report you can send to a client</li>{% endif %}
+{% if key != 'check' %}<li>{% if p.films is none %}As many researched films as you like{% else %}{{ p.films }} researched film{{ 's' if p.films != 1 }} at a time{% endif %}</li>{% endif %}
+<li>{{ '{:,}'.format(p.storage_mb) }} MB of storage</li>
+</ul>
+<div class="end">{{ join(key, label, key != 'check') }}</div></div>
+{% endfor %}
+</div>
+<section class="qas">
+{% for q, a in (
+ ('Which Claude plan do I need?', 'Anthropic lets every plan add a connector like ours, and the free plan can hold one. Checking a long script can use a good part of your allowance, so try a short script first.'),
+ ('What counts as one check?', 'One script. Fix the lines it finds, then check your new version again at no extra cost. A version that shares little with the first one counts as a new script.'),
+ ('Is this instead of a human fact-checker?', 'For many videos it may be all you have the budget for. If a film accuses someone, hire a person as well, and a lawyer. The Editorial Freelancers Association puts <a href="https://the-efa.org/rates">typical fact-checking rates</a> at $50 to $60 an hour. A checker who starts from your report has the sources in front of them.')) %}
+<div class="qa"><h3>{{ q }}</h3><p>{{ a|safe }}</p></div>
+{% endfor %}
+<div class="qa"><h3>Can I get my money back?</h3><p>{{ give('REFUNDS') }}</p></div>
+<div class="qa"><h3>Can I cancel?</h3><p>Yes, at any time. You keep the plan until the end of the month you paid for.</p></div>
+</section>
+{% endblock %}
