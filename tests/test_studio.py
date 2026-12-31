@@ -437,6 +437,12 @@ def test_rights_are_never_assumed(flow):
         st.add(p, "asset", {"description": "d", "media_type": "IMAGE", "nature": "AI_GENERATED"}, SA)
     assert "do not publish" in export.build(st, p)["10_CREDITS/final_credits.md"]
     flow.rights()
+    st.add(p, "asset", {"description": "Late map", "media_type": "MAP", "nature": "ORIGINAL"}, SA)
+    assert st.stage(p) == "RIGHTS"                  # nothing slips in after the rights were approved
+    with refuses("Rights unresolved: VIS-002"):
+        st.decide_gate(p, "RIGHTS", "APPROVED", FC)
+    st.withdraw(p, "asset", "VIS-002", SA, "Not needed")
+    st.decide_gate(p, "RIGHTS", "APPROVED", FC)
     up(license="UNKNOWN")
     assert st.get(p, "asset", "VIS-001")["verification_status"] == "HOLD" and st.stage(p) == "RIGHTS"
 
