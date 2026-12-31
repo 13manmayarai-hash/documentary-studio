@@ -37,7 +37,10 @@ Mark how the story is built, too. These lines never reach the crew or the narrat
 
 ## Writing that can be recorded
 
-- Write for one voice. Keep a sentence to about 25 words, and vary the length. Read each section aloud in your head and cut what trips.
+- NARRATION STYLE, below, sets the voice: open inside a scene, present tense for scenes and past for background, a short line after the detail it judges, one new person at a time, few questions, a solid last image.
+- Most sentences run 8 to 18 words, and none over about 25. About one in six has six words or fewer. Read each section aloud in your head and cut what trips.
+- A scene is built only from what the claims record: the time, the place, what was done and said. No invented gesture, weather, thought or line of dialogue. Cite each sentence of it.
+- The check also reads for voice: SLOW_OPENING, FLAT_RHYTHM, SAME_START, QUESTIONS_STACKED, MANY_QUESTIONS, MIND_READING, REPEATED_TURN, HEAVY_SENTENCES, FEW_SHORT_LINES and CLICHE. They are warnings. Fix them unless the line is better as it is, and never by padding or by dropping a qualification.
 - Give each sentence one new idea. Name a person, and say who they are, before you use them.
 - Overlap the loops. Open the main question and the question that ends the film in the first minute, and run the smaller ones underneath. Open the next question before the last one closes, so that one is always open, but no more than four at once. Return to a long loop at least every four minutes with something new. Never delay an answer once the film has reached it.
 - Pay off what you plant. A closing image or line works only if the opening prepared it. If something will matter later, let the viewer see it early, in passing.
