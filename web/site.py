@@ -10,14 +10,14 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from flask import Flask, Response, g, request
+from flask import Flask, Response, g, redirect, request
 
 from studio import export, fetch, papers
 from studio.core import StudioError
 from studio.schema import US
 from studio.server import boot, route
 
-from . import accounts, link, runner, tools
+from . import accounts, billing, link, mail, plans, runner, tools
 from .store import WebStudio, database_url
 
 fetch.TIMEOUT, fetch.TRIES = 20, 2          # a hosted function has a time limit
@@ -136,9 +136,9 @@ def home():
     u = accounts.who(studio(), request.cookies.get(COOKIE))
     if not u:
         owner = studio().one("SELECT 1 AS x FROM users WHERE is_admin=1 AND password IS NOT NULL")
-        return html("login.html", {"mode": "login" if owner else "setup"})
+        return html("login.html", sign_in() if owner else {"mode": "setup"})
     return html("app", {"token": "web", "web": {"email": u["email"], "admin": bool(u["is_admin"]), "part": PART,
-                                                "agents": bool(os.environ.get("ANTHROPIC_API_KEY"))}, **boot()})
+                                                "agents": bool(os.environ.get("ANTHROPIC_API_KEY")) and plans.house(u)}, **boot()})
 
 
 @app.get("/fonts/<name>.woff2")
@@ -148,6 +148,52 @@ def font(name):
         raise Status(404, "Not found")
     return Response(files[name].read_bytes(), content_type="font/woff2",
                     headers={"Cache-Control": "public, max-age=2592000"})
+
+
+def sign_in(**more):
+    return {"mode": "login", "signup": plans.signups_open(), "mail": mail.ready(), **more}
+
+
+@app.get("/login")
+def login_page():
+    if not database_url() or accounts.who(studio(), request.cookies.get(COOKIE)):
+        return redirect("/")
+    return html("login.html", sign_in())
+
+
+@app.get("/signup")
+def signup_page():
+    if database_url() and accounts.who(studio(), request.cookies.get(COOKIE)):
+        return redirect("/account")
+    p = plans.PLANS.get(request.args.get("plan"))
+    return html("login.html", {"mode": "signup" if plans.signups_open() else "closed", "plan": p and p["price"] and {
+        "id": request.args["plan"], **p}})
+
+
+@app.get("/forgot")
+def forgot_page():
+    return html("login.html", {"mode": "forgot" if mail.ready() else "no_mail"})
+
+
+@app.get("/start")
+def start_page():
+    p = request.args.get("plan")
+    return html("login.html", {"mode": "start", "plan": p if p in plans.PLANS else None})
+
+
+@app.get("/reset")
+def reset_page():
+    return html("login.html", {"mode": "reset"})
+
+
+@app.get("/account")
+def account_page():
+    u = accounts.who(studio(), request.cookies.get(COOKIE)) if database_url() else None
+    if not u:
+        return redirect("/login")
+    return html("account.html", {"email": u["email"], "admin": bool(u["is_admin"]), "plans": plans.PLANS,
+                                 "proposed": plans.PROPOSED, "payments": billing.mode(), "mail": mail.ready(),
+                                 "signups": plans.signups_open()})
 
 
 @app.get("/join")
@@ -171,6 +217,12 @@ def auth(what):
     if what == "join":
         accounts.limit(st, f"join:{visitor()}")
         return signed_in(accounts.join(st, b.get("token"), b.get("password") or ""))
+    if what == "signup":
+        accounts.sign_up(st, b.get("email"), b.get("terms"), visitor(), address(), b.get("plan"))
+        return reply({"ok": True})
+    if what == "forgot":
+        accounts.forgot(st, b.get("email"), visitor(), address())
+        return reply({"ok": True})
     if what == "logout":
         accounts.logout(st, request.cookies.get(COOKIE) or "")
         r = reply({"ok": True})
@@ -193,6 +245,46 @@ def people(uid=None):
     return reply({"link": f"{request.host_url}join#{accounts.make_link(st, request.get_json().get('email'))}"})
 
 
+def address():
+    """For links in emails and for coming back from a payment. Never from the request where the site knows its own address:
+    otherwise a forged Host header could send someone's password link to another site."""
+    try:
+        return runner.site_url()
+    except StudioError:
+        return here()
+
+
+# ---------- plan, payment, and leaving
+
+@app.get("/api/account")
+def account():
+    u, st = user(), studio()
+    paid = bool((request.args.get("fresh") or request.args.get("paid")) and
+                billing.refresh(st, u["id"], request.args.get("paid")))
+    return reply({**plans.summary(st, u["id"]), "paid": paid})
+
+
+@app.post("/api/account/<what>")
+def account_do(what):
+    same_site()
+    u, st, b = user(), studio(), request.get_json()
+    if what == "checkout":
+        return reply(billing.checkout(st, u["id"], b.get("plan"), address()))
+    if what == "payment":
+        return reply(billing.portal(st, u["id"], address()))
+    if what == "delete":
+        r = reply(accounts.delete_account(st, u, b.get("password"), visitor()))
+        r.delete_cookie(COOKIE)
+        return r
+    raise Status(404, "Not found")
+
+
+@app.post("/stripe/webhook")
+def stripe_event():
+    billing.event(studio(), request.get_data(), request.headers.get("Stripe-Signature"))
+    return reply({"ok": True})
+
+
 # ---------- films
 
 def allowed(u, limit):
@@ -203,8 +295,9 @@ def allowed(u, limit):
 
 
 def mine(u, p):
-    f = studio().one("SELECT user_id FROM films WHERE project=?", p)
-    if not f or not (f["user_id"] == u["id"] or u["is_admin"]):
+    """Your own films. The owner also opens those of the people they invited, but never a customer's."""
+    f = studio().one("SELECT f.user_id,u.origin FROM films f JOIN users u ON u.id=f.user_id WHERE f.project=?", p)
+    if not f or not (f["user_id"] == u["id"] or (u["is_admin"] and f["origin"] == "invited")):
         raise Status(404, "There is no such film")
 
 
@@ -212,8 +305,8 @@ def mine(u, p):
 def films():
     u, st = user(), studio()
     if request.method == "GET":
-        return reply(st.q("SELECT p.slug,p.title FROM projects p JOIN films f ON f.project=p.slug "
-                          "WHERE f.user_id=? OR ?=1 ORDER BY p.created_at", u["id"], u["is_admin"]))
+        return reply(st.q("SELECT p.slug,p.title FROM projects p JOIN films f ON f.project=p.slug JOIN users u ON "
+                          "u.id=f.user_id WHERE f.user_id=? OR (?=1 AND u.origin='invited') ORDER BY p.created_at", u["id"], u["is_admin"]))
     same_site()
     b = {k: v for k, v in request.get_json().items() if k not in ("slug", "role")}
     limit = allowed(u, b.pop("limit", None) or runner.STANDARD)
@@ -244,12 +337,17 @@ def film(p, rest):
         if not re.fullmatch(r"[0-9a-zA-Z-]{8,64}", path[1]) or not 0 <= n < MAX_FILE // PART + 1:
             raise StudioError("That file is too large")
         clean(st)
+        plans.room(st, u["id"], len(request.get_data()))
         st.con.execute("INSERT INTO parts(upload,part,body) VALUES(?,?,?) ON CONFLICT (upload,part) DO UPDATE SET "
                        "body=excluded.body", (key(u, p, path[1]), n, request.get_data()))
         return reply({"ok": True})
     b = request.get_json()
     if not isinstance(b, dict):
         raise StudioError("Expected a JSON object")
+    if path == ["delete"]:
+        return reply(accounts.delete_film(st, u, p, b.get("title")))
+    if path[0] == "agents" and path != ["agents", "stop"] and not plans.house(u):
+        raise Status(403, "Your films run in your own Claude. Connect it from the menu")
     if path == ["agents", "start"]:
         return reply(runner.start(st, p, b.get("role") or "", b.get("note")))
     if path == ["agents", "stop"]:
@@ -260,6 +358,8 @@ def film(p, rest):
         return reply(prepare_download(st, u, p, b.get("source"), b.get("paper")))
     if path[0] not in ACTIONS:
         raise Status(404, "Not found")
+    if path[0] != "source":             # an upload was already counted, part by part
+        plans.room(st, u["id"])
     if path[0] == "source":
         up, count = key(u, p, str(b["upload"])), int(b["parts"])
         rows = st.q("SELECT body FROM parts WHERE upload=? ORDER BY part", up)
@@ -293,7 +393,8 @@ def prepare_download(st, u, p, source, paper=None):
     else:
         name, body = f"{p}.zip", export.package(st.mirror(p), p)
     clean(st)
-    ref = secrets.token_hex(16)
+    ref = f"get-{secrets.token_hex(16)}"
+    st.con.execute("DELETE FROM parts WHERE starts_with(upload,?)", (key(u, p, "get-"),))    # one download at a time
     parts = range(0, max(len(body), 1), PART)
     with st.tx():
         for n, at in enumerate(parts):
@@ -386,7 +487,7 @@ def authorize():
     except (StudioError, ValueError) as e:
         return html("login.html", {"mode": "bad_request", "why": str(e)})
     u = accounts.who(studio(), request.cookies.get(COOKIE))
-    return html("login.html", {"mode": "allow", "email": u["email"], "request": q, "app": link.app_name(q["redirect_uri"])} if u else {"mode": "login", "again": True})
+    return html("login.html", {"mode": "allow", "email": u["email"], "request": q, "app": link.app_name(q["redirect_uri"])} if u else sign_in(again=True))
 
 
 @app.route("/api/connection", methods=["GET", "POST"])
