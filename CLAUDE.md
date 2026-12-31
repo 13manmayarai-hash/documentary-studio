@@ -11,3 +11,5 @@ Evidence-first documentary production. To make a film, run `/documentary <topic>
 - The database is `data/studio.db`. It is not in git. `PROJECTS/<name>/project_bundle.json` rebuilds a project with `restore`, so export before you commit or end a cloud session.
 
 After changing code, run `python3 -m pytest -q`. For changes to `web/` or to SQL, also run it with `STUDIO_TEST_PG` set to a Postgres database that may be emptied. A rule change needs a test that tries to break the rule.
+
+In `studio/ui.html` the current page is always a solid block in the navigation (left side on a computer, bottom on a phone), never only darker text. Every page opens with what it is for and the user's next step (`PAGE`, `todo`), and a new page needs an entry in `PAGE` and `GROUPS`.
