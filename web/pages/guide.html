@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}How to start | Documentary Studio{% endblock %}
+{% block about %}Connect your Claude account and check your first script.{% endblock %}
+{% block css %}.hero{padding-bottom:12px}.prose h2:first-child{margin-top:0}{% endblock %}
+{% block main %}
+<div class="hero"><h1>How to start</h1><p class="lead">You need a finished script and a Claude account with web search turned on.</p></div>
+<div class="prose">
+<h2>1. Connect Claude</h2>
+<p>You do this once.</p>
+<ol>
+<li>{% if open %}<a href="/signup">Make an account</a>{% else %}Make an account{% endif %} here, and stay signed in.</li>
+<li>In Claude, open <a href="https://claude.ai/customize/connectors">Connectors</a>. Choose Add, then Add custom connector.</li>
+<li>Paste this address and continue: <code>{{ connector }}</code></li>
+<li>Name it Documentary Studio, press Add, then Connect.</li>
+<li>Claude sends you back here. Press Allow.</li>
+</ol>
+<p class="dim">On a Claude Team plan, an owner has to add the connector first.</p>
+<h2>2. Check a script</h2>
+<ol>
+<li>Open Script Check. Paste the script, or upload it as a Word, .txt or .md file.</li>
+<li>If you have documents of your own, such as a court filing or a paywalled article, upload them too.</li>
+<li>Ask Claude to run the check. The page shows you what to say.</li>
+<li>Read the findings, starting with Contradicted and No source found.</li>
+<li>Fix those lines, check the new version, and download the report.</li>
+</ol>
+<h2>What the findings mean</h2>
+<ul>
+<li><strong>Source found.</strong> A quoted passage is in a saved source, and Claude judged that it supports the line.</li>
+<li><strong>Needs a caveat.</strong> The line goes further than the source does.</li>
+<li><strong>Disputed.</strong> Good sources disagree.</li>
+<li><strong>Contradicted.</strong> A source says otherwise.</li>
+<li><strong>No source found.</strong> The line may be true, but nothing found supports it.</li>
+<li><strong>Nothing to check.</strong> The line makes no factual claim.</li>
+<li><strong>Not checked yet.</strong> Claude has not reached it.</li>
+</ul>
+<h2>Or make a film from a question</h2>
+<p>In a Claude conversation with web search on, say “Use Documentary Studio to make a film about”, then your subject. Claude stops when it needs a decision. You decide here on the site, then tell Claude to continue.</p>
+<p>When the script is ready for its fact-check, open a new conversation for it. The checker should not be the one who wrote the script.</p>
+<h2>If you get stuck</h2>
+<p>Write to {{ mail() }}.</p>
+</div>
+{% endblock %}

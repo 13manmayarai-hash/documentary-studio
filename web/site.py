@@ -17,7 +17,7 @@ from studio.core import StudioError
 from studio.schema import US
 from studio.server import boot, route
 
-from . import accounts, link, runner, tools
+from . import accounts, link, public, runner, tools
 from .store import WebStudio, database_url
 
 fetch.TIMEOUT, fetch.TRIES = 20, 2          # a hosted function has a time limit
@@ -26,7 +26,7 @@ MAX_FILE = 40 * 1024 * 1024
 COOKIE = "studio_login"
 ACTIONS = ("record", "fetch", "source", "attest", "gate", "change", "script", "doc", "brief")
 
-app = Flask(__name__, static_folder=None)
+app = Flask(__name__, static_folder=None, template_folder="pages")
 app.config["MAX_CONTENT_LENGTH"] = 4_400_000
 
 
@@ -65,7 +65,7 @@ def headers(r):
     r.headers["X-Content-Type-Options"] = "nosniff"
     r.headers["X-Frame-Options"] = "DENY"
     r.headers["Referrer-Policy"] = "no-referrer"
-    r.headers["X-Robots-Tag"] = "noindex"
+    r.headers.setdefault("X-Robots-Tag", "noindex")
     if secure():
         r.headers["Strict-Transport-Security"] = "max-age=31536000"
     r.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
@@ -136,9 +136,14 @@ def home():
     u = accounts.who(studio(), request.cookies.get(COOKIE))
     if not u:
         owner = studio().one("SELECT 1 AS x FROM users WHERE is_admin=1 AND password IS NOT NULL")
+        if owner and public.launched():
+            return public.show("home")
         return html("login.html", {"mode": "login" if owner else "setup"})
     return html("app", {"token": "web", "web": {"email": u["email"], "admin": bool(u["is_admin"]), "part": PART,
                                                 "agents": bool(os.environ.get("ANTHROPIC_API_KEY"))}, **boot()})
+
+
+public.add_to(app, lambda: accounts.who(studio(), request.cookies.get(COOKIE)))
 
 
 @app.get("/fonts/<name>.woff2")
@@ -148,6 +153,11 @@ def font(name):
         raise Status(404, "Not found")
     return Response(files[name].read_bytes(), content_type="font/woff2",
                     headers={"Cache-Control": "public, max-age=2592000"})
+
+
+@app.get("/login")
+def login_page():
+    return html("login.html", {"mode": "login"})
 
 
 @app.get("/join")
