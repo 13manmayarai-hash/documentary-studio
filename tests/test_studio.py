@@ -7,7 +7,7 @@ import urllib.request
 import pytest
 
 from conftest import CLOSED, FC, RD, REOPENED, SA, SCRIPT, US
-from studio import coverage, export, fetch, lint, textmatch
+from studio import coverage, export, fetch, lint, papers, textmatch
 from studio.core import Studio, StudioError
 from studio.server import make
 
@@ -539,3 +539,71 @@ def test_pdf_without_pdftotext(monkeypatch):
     assert "could not be read" in fetch._pypdf(b"%PDF-1.4 broken")[2]["note"]
     monkeypatch.setattr(fetch, "PDF_SECONDS", -1)
     assert "Only the first 0 pages" in fetch._pypdf(PDF)[2]["note"]
+
+
+# ---------- what the crew gets
+
+def words_in(docx):
+    """The visible text of a Word file. Parsing every part also proves that the XML is well formed."""
+    import io
+    import xml.etree.ElementTree as ET
+    import zipfile
+    with zipfile.ZipFile(io.BytesIO(docx)) as z:
+        parts = {n: ET.fromstring(z.read(n)) for n in z.namelist()}
+    return "\n".join("".join(t.text or "" for t in par.iter() if t.tag.endswith("}t"))
+                     for par in parts["word/document.xml"].iter() if par.tag.endswith("}p"))
+
+
+def test_documents_never_make_a_draft_look_checked(flow):
+    st, p = flow.st, flow.p
+    flow.research().approve()
+    with refuses("no script yet"):
+        papers.paper(st, p, "narration")
+    flow.write()
+    st.update_project(p, {"title": "Bridge <w:t> & \"quotes\" \x07"}, US)
+    for kind in papers.KINDS:
+        name, body = papers.paper(st, p, kind)
+        text = words_in(body)
+        assert name.endswith("_v1.docx") and "DRAFT" in text and "Fact-checked" not in text
+        assert "Bridge <w:t> & \"quotes\"" in text and body == papers.paper(st, p, kind)[1]
+    assert "CLM-" not in words_in(papers.paper(st, p, "narration")[1])
+    assert "Rights not cleared" in words_in(papers.paper(st, p, "shooting")[1])
+    assert "07_SCRIPT/shooting_script.docx" not in export.build(st, p)
+    flow.check()
+    assert "Fact-checked" in words_in(export.build(st, p)["07_SCRIPT/shooting_script.docx"])
+    with refuses("no such document"):
+        papers.paper(st, p, "../secrets")
+
+
+def test_a_changed_script_is_a_draft_again(flow):
+    st, p = flow.st, flow.p
+    flow.research().approve().write().check()
+    st.put_script(p, SCRIPT + "\nOne more thing nobody has checked.\n", US)
+    assert "DRAFT" in words_in(papers.paper(st, p, "narration")[1])
+    export.export(st, p)
+    assert not (st.projects_dir / p / "07_SCRIPT" / "final_narration.docx").exists()
+
+
+def test_cut_places_every_sentence_and_cue_once():
+    parsed = lint.parse_script("## A\n> visual: x\n> opens: LOOP-001\nOne two three.\nFour five.\n> text: y\nSix.\n"
+                               "> closes: LOOP-001\n> visual: z\n## B\nSeven eight.\n> shot: end")
+    c = lint.cut(parsed, 60)
+    beats = [b for s in c["sections"] for b in s["beats"]]
+    assert [i for b in beats for i in b["sentences"]] == [0, 1, 2, 3]
+    assert [q["value"] for b in beats for q in b["cues"]] == ["x", "y", "z", "end"]
+    assert [(s["title"], s["start"], s["end"]) for s in c["sections"]] == [("A", 0, 6), ("B", 6, 8)]
+    assert c["loops"] == [{"id": "LOOP-001", "opens": 0, "closes": 6}] and c["seconds"] == 8
+
+
+def test_delivery_checks(flow):
+    st, p = flow.st, flow.p
+    flow.research().approve()
+    long = "It was " + "very " * 30 + "late."
+    filler = "\n".join(f"Then came quiet line number {w}, and it said nothing new." for w in "abcdefghijklmnopqrstu")
+    flow.write(f"## A\n> visual: x\n> opens: LOOP-001\nWho reopened it?\n> closes: LOOP-001\n{long}\n{filler}\n")
+    codes = {i["code"]: i for i in st.lint(p)}
+    assert codes["LONG_SENTENCE"]["sentence_id"] == "SENT-002"
+    assert "NO_OPEN_QUESTION" in codes and "OFF_LENGTH" in codes
+    assert all(codes[k]["level"] == "WARN" for k in ("LONG_SENTENCE", "NO_OPEN_QUESTION", "OFF_LENGTH"))
+    st.put_script(p, f"## A\n> visual: x\n> opens: LOOP-001\nWho reopened it?\n{filler}\n> closes: LOOP-001\nNobody.", SA)
+    assert not {"NO_OPEN_QUESTION", "LONG_SENTENCE"} & {i["code"] for i in st.lint(p)}

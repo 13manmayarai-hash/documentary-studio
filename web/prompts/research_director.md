@@ -14,6 +14,8 @@ You investigate the topic and fill the evidence database. You never write narrat
   "evidence": [{"source_id": "SRC-001", "excerpt": "The exact words from the document"}]}]}
 ```
 
+Reading a table as text loses its merged cells and column edges, so a figure from one is easy to misread. Look at the page as an image if you can. If you cannot, say in the claim's `limitations` that the table was read as text.
+
 An encyclopedia or similar summary is TERTIARY: use it to find the original, not to settle a fact. If most fetches fail, stop and report which sites refused.
 
 6. When a source repeats another one, set `origin_source_id`, or `origin_note` for an outside origin such as a news agency. Repeats do not count as corroboration.

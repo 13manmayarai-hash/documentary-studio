@@ -5,7 +5,7 @@ import json
 import zipfile
 from pathlib import Path
 
-from . import coverage, lint
+from . import coverage, lint, papers
 from .schema import DOCS, GATES, KINDS, PASSED
 
 HIDE = ("project", "created_by", "created_at", "updated_at", "approved", "withdrawn", "canonical_url", "retrieval_id")
@@ -169,6 +169,8 @@ def build(st, p):
     if script and st.passed(p, "FACT_CHECK"):
         F["07_SCRIPT/final_script.md"] = script["body"].rstrip() + "\n"
         F["07_SCRIPT/final_narration.md"] = head + clean_narration(script["body"])
+        F["07_SCRIPT/final_narration.docx"] = papers.paper(st, p, "narration")[1]
+        F["07_SCRIPT/shooting_script.docx"] = papers.paper(st, p, "shooting")[1]
     F["07_SCRIPT/script_claims.json"] = js([
         {"sentence_id": s["id"], "script_section": s["section"], "script_text": s["text"], "claim_ids": s["claim_ids"],
          "verification_status": s["audit"]["verdict"] if s["audit"] else "PENDING",
@@ -261,7 +263,8 @@ def build(st, p):
             ("Alternative explanations", "04_CONNECTIONS/alternative_explanations.md"),
             ("Documentary outline", "06_STORY/story_outline.md"),
             ("Final script with evidence IDs", "07_SCRIPT/final_script.md"),
-            ("Narration for recording", "07_SCRIPT/final_narration.md"),
+            ("Narration for recording", "07_SCRIPT/final_narration.docx"),
+            ("Shooting script, picture beside narration", "07_SCRIPT/shooting_script.docx"),
             ("Fact-check report", "08_FACT_CHECK/fact_check_report.md"),
             ("Visual asset register", "09_VISUAL_ASSETS/asset_register.json"),
             ("Visual plan", "09_VISUAL_ASSETS/visual_plan.md"),
@@ -281,7 +284,8 @@ def build(st, p):
 
 
 # Files that stop being true when a gate reopens
-CONDITIONAL = ("06_STORY/approved_angle.md", "07_SCRIPT/final_script.md", "07_SCRIPT/final_narration.md")
+CONDITIONAL = ("06_STORY/approved_angle.md", "07_SCRIPT/final_script.md", "07_SCRIPT/final_narration.md",
+               "07_SCRIPT/final_narration.docx", "07_SCRIPT/shooting_script.docx")
 
 
 def export(st, p):
@@ -292,7 +296,7 @@ def export(st, p):
     for path, text in files.items():
         f = root / path
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(text, encoding="utf-8")
+        f.write_bytes(text if isinstance(text, bytes) else text.encode())
     snap = root / "11_DELIVERY" / "dashboard_snapshot.html"
     snap.write_text(snapshot(st, p), encoding="utf-8")
     return {"folder": str(root), "files": len(files) + 1, "stage": st.stage(p)}
@@ -328,7 +332,7 @@ def view(st, p):
         "blockers": {g: st.blockers(p, g) for g in GATES},
         "coverage": coverage.coverage(st, p), "scores": coverage.scores(st, p),
         "records": {**{k: st.list(p, k, True) for k in KINDS}, "source": sources, "claim": claims},
-        "script": s and {**s, **st.length(p), "parsed": lint.parse_script(s["body"])},
+        "script": s and {**s, **st.length(p), "cut": lint.cut(lint.parse_script(s["body"]), float(st.project(p)["words_per_minute"]))},
         "versions": st.q("SELECT version,note,author,created_at FROM scripts WHERE project=? ORDER BY version DESC", p),
         "sentences": st.sentences(p), "lint": st.lint(p), "audit": st.audit_summary(p),
         "docs": {k: st.doc(p, k) for k in DOCS}, "changes": st.changes(p),
