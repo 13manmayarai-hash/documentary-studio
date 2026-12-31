@@ -8,7 +8,7 @@ from studio import check
 from studio.core import StudioError
 from studio.schema import US
 
-from . import accounts, checks, link, runner, site
+from . import accounts, checks, link, plans, runner, site
 
 pages = Blueprint("checks", __name__)
 MAX_FILE = 3_000_000        # it travels in one request
@@ -75,16 +75,18 @@ def change(p, what):
     site.same_site()
     b = request.get_json()
     if what == "script":
+        plans.room(st, u["id"], len(str(b.get("body") or "").encode()))
         return site.reply(check.revise(st, p, b.get("body")))
     if what == "reply":
         check.reply(st, p, b.get("line_id"), b.get("text"))
         return site.reply({"ok": True})
+    if what == "delete":
+        return site.reply(checks.delete(st, p, b.get("title")))
     if what == "stop":
         return site.reply(runner.stop(st, p))
     if what == "source":
         raw, name = _file(b), str(b.get("name") or "")[:200]
-        if checks.plans:
-            checks.plans.room(st, u["id"], len(raw))
+        plans.room(st, u["id"], len(raw))
         with st.tx():
             s = st.add(p, "source", {k: b.get(k) for k in ("title", "author", "document_date", "source_type") if b.get(k)}, US)
             s = st._store(p, s["id"], US, "IMPORT", None, None, raw, mimetypes.guess_type(name)[0] or "", name)

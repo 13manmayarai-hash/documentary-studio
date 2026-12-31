@@ -243,25 +243,47 @@ def test_a_new_conversation_takes_over_and_limits_hold(job):
     assert job.view()["run"]["status"] == "STOPPED"
 
 
+def customer(site, monkeypatch, checks_left):  # noqa: F811
+    """Somebody who signed up, on a free plan with this many checks."""
+    import psycopg
+
+    from web import plans
+    monkeypatch.setitem(plans.PLANS["free"], "checks", checks_left)
+    c, _ = site.guest()
+    with psycopg.connect(os.environ["DATABASE_URL"]) as con:
+        con.execute("UPDATE studio.users SET origin='signup' WHERE is_admin=0")
+    return c
+
+
 @HOSTED
 def test_a_check_is_paid_for_once_when_work_starts(plan, monkeypatch):  # noqa: F811
-    from web import checks
-    taken = []
-
-    class Plans:
-        @staticmethod
-        def take_check(st, user_id, ref):
-            if not Plans.left and ref not in taken:
-                raise StudioError("You have no checks left")
-            taken.append(ref)
-        left = True
-    monkeypatch.setattr(checks, "plans", Plans)
+    c = customer(plan, monkeypatch, 1)
+    left = lambda: plan.get("/api/account", c=c)["checks"]["left"]  # noqa: E731
+    monkeypatch.setattr(plan, "c", c)
+    first = plan.post("/api/checks", {"title": "First", "body": SCRIPT})["id"]
+    assert left() == 1                                                  # pasting costs nothing
     job = Job(plan)
+    assert left() == 0
     plan.post(f"/api/checks/{job.p}/script", {"body": SCRIPT + " More."})
-    job.begin()
-    assert set(taken) == {job.p}
-    Plans.left = False
-    job.begin()                                                         # what was paid for goes on
-    p = plan.post("/api/checks", {"title": "Second", "body": SCRIPT})["id"]
-    assert "no checks left" in job.link.call("begin_script_check", bad=True, check=p)
-    assert not plan.get(f"/api/checks/{p}")["started"]
+    job.begin()                                                         # a corrected version is part of the same check
+    assert "no script checks left" in job.link.call("begin_script_check", bad=True, check=first)
+    assert not plan.get(f"/api/checks/{first}")["started"]
+
+
+@HOSTED
+def test_a_check_can_be_deleted_for_good(job):
+    finish(job)
+    job.site.post(f"/api/checks/{job.p}/delete", {"title": "Something else"}, 400)
+    job.site.post(f"/api/checks/{job.p}/delete", {"title": "The bridge"})
+    import psycopg
+
+    from web import plans
+    from web.store import WebStudio
+    st = WebStudio()
+    tables = plans.project_tables(st)
+    st.close()
+    assert {"checks", "check_scripts", "check_lines", "check_findings", "check_replies"} <= set(tables)
+    with psycopg.connect(os.environ["DATABASE_URL"]) as con:
+        for t in tables:
+            assert con.execute(f"SELECT count(*) FROM studio.{t} WHERE project=%s", (job.p,)).fetchone()[0] == 0, t
+    assert "not valid" in job.do("get_lines", bad=True)

@@ -9,13 +9,8 @@ from studio import check
 from studio.core import StudioError, now
 from studio.schema import FC
 
-from . import runner, tools
+from . import accounts, plans, runner, tools
 from .accounts import digest
-
-try:
-    from . import plans             # how many checks a customer has bought
-except ImportError:
-    plans = None
 
 KINDS = ("source", "search")
 PAGE = 40
@@ -39,7 +34,16 @@ def listing(st, u):
 
 def create(st, u, title, body):
     name = re.sub(r"[^a-z0-9]+", "_", str(title or "").lower()).strip("_")[:40] or "script"
+    plans.room(st, u["id"], len(str(body or "").encode()))
     return check.create(st, f"check_{name}_{secrets.token_hex(3)}", u["id"], title, body)
+
+
+def delete(st, p, title):
+    """For good, with the saved sources and the history. The check that was paid for stays used."""
+    if str(title or "").strip().casefold() != st.project(p)["title"].strip().casefold():
+        raise StudioError("Type the script's title exactly as it is shown")
+    accounts.erase_project(st, p)
+    return {"message": "Deleted"}
 
 
 def view(st, p):
@@ -74,8 +78,7 @@ def _begin(st, u, a, site):
         if not check.tally(lines)["PENDING"]:
             raise StudioError(f"Every line of this version has a finding. The user can read the report on {site}/checks#{p}, or "
                               "paste a corrected version there")
-        if plans:                   # bought once per script: corrected versions are part of the same check
-            plans.take_check(st, u["id"], p)
+        plans.take_check(st, u["id"], p)        # once per script: corrected versions are part of the same check
         st.con.execute("UPDATE checks SET started_at=coalesce(started_at,?) WHERE project=?", (now(), p))
         st.con.execute(f"UPDATE runs SET status='STOPPED',ended_at=?,note='Taken over by a new conversation' WHERE project=? "
                        f"AND status IN {runner.ACTIVE}", (now(), p))
@@ -136,7 +139,7 @@ def catalogue():
             for n, (d, s, _) in TOOLS.items()]
 
 
-def call(st, run, name, args, site):
+def call(st, u, run, name, args, site):
     """Run one tool of a check's job. Returns (text, is_error)."""
     p = run["project"]
     if name == "finish_work":
@@ -151,6 +154,11 @@ def call(st, run, name, args, site):
     if name in SHARED:
         if "kind" in tools.TOOLS[name][2]["properties"] and args.get("kind") not in KINDS:
             return "Refused: a script check uses only the kinds " + " and ".join(KINDS), True
+        try:
+            if name in ("add_records", "fetch_source"):
+                plans.room(st, u["id"])
+        except StudioError as e:
+            return f"Refused: {e}", True
         return tools.call(st, run, name, args)
     if name not in TOOLS:
         return f"A script check has no tool called {name}", True

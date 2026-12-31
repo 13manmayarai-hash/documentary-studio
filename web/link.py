@@ -12,7 +12,7 @@ from urllib.parse import urlencode, urlsplit
 from studio.core import StudioError, now
 from studio.schema import FC, RD, SA, US
 
-from . import checks, runner, tools
+from . import checks, plans, runner, tools
 from .accounts import digest
 
 ACCESS_HOURS, REFRESH_DAYS, CODE_MINUTES = 12, 90, 5
@@ -129,7 +129,7 @@ def token(st, f):
 
 
 def who(st, t):
-    return t and st.one("SELECT u.id,u.email,u.is_admin FROM oauth o JOIN users u ON u.id=o.user_id "
+    return t and st.one("SELECT u.id,u.email,u.is_admin,u.origin FROM oauth o JOIN users u ON u.id=o.user_id "
                         "WHERE o.token=? AND o.kind='access' AND o.expires > now()", digest(t))
 
 
@@ -189,6 +189,7 @@ def create_film(st, u, a, site):
 def new_film(st, u, b, limit):
     name = re.sub(r"[^a-z0-9]+", "_", str(b.get("title") or "film").lower()).strip("_")[:40] or "film"
     with st.tx():
+        plans.film_room(st, u["id"])
         out = st.create_project(US, slug=f"{name}_{secrets.token_hex(3)}", **b)
         st.con.execute("INSERT INTO films VALUES(?,?,?)", (out["slug"], u["id"], runner.STANDARD * 100))
         runner.set_limit(st, out["slug"], limit)
@@ -251,6 +252,8 @@ OWN = {
                    "key that the other tools need. Leave out role to take the step that is due.",
                    tools.obj(["film"], film=S, role=ROLE, note=S), begin_work),
 }
+WRITES = ("add_records", "update_record", "withdraw_record", "fetch_source", "put_document", "put_script", "audit_sentences",
+          "decide_gate")
 HELP = ("Documentary Studio makes evidence-first documentaries. Use list_films or create_film, then begin_work, and follow the "
         "instructions it returns. Every other tool needs the job key from begin_work. The user approves the research, the "
         "angle and the delivery on the site: never claim that they did. To check a script that somebody already wrote, use "
@@ -280,7 +283,7 @@ def call(st, u, name, args, site):
         return f"There is no tool called {name}", True
     run = runner.by_token(st, args.get("job")) if isinstance(args.get("job"), str) else None
     if run and run["linked"] and checks.mine(st, u, run["project"]):
-        return checks.call(st, run, name, {k: v for k, v in args.items() if k != "job"}, site)
+        return checks.call(st, u, run, name, {k: v for k, v in args.items() if k != "job"}, site)
     if not run or not run["linked"] or run["project"] not in [f["slug"] for f in _films(st, u)]:
         return "Refused: this job is not valid or has ended. Call begin_work to take a new one", True
     rest = {k: v for k, v in args.items() if k != "job"}
@@ -291,4 +294,9 @@ def call(st, u, name, args, site):
             return finish_work(st, run, rest["report"], site), False
         except StudioError as e:
             return f"Refused: {e}", True
+    try:
+        if name in WRITES:
+            plans.room(st, u["id"])
+    except StudioError as e:
+        return f"Refused: {e}", True
     return tools.call(st, run, name, rest)
