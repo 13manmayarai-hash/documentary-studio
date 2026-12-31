@@ -6,7 +6,7 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import export
+from . import export, papers
 from .core import Studio, StudioError
 from .schema import DOCS, KINDS, US
 
@@ -42,6 +42,8 @@ def route(st, get, path, b, query):
             if not d:
                 raise StudioError("There is no saved copy")
             return Download(d["file"].rsplit("/", 1)[-1], st.read_file(p, d["file"]))
+        if rest[0] == "paper":
+            return Download(*papers.paper(st, p, rest[1]))
         if rest[0] == "script":
             return st.script(p, int(rest[1])) or {}
         raise StudioError("Not found")

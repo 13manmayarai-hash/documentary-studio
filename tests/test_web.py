@@ -243,6 +243,7 @@ def test_large_files_travel_in_parts(site):
     assert d["parts"] == 2 and got == body
     q = site.film(c)
     site.get(f"/api/projects/{q}/part/{d['id']}/0", 404, c)      # another person's download
+    assert "no script yet" in site.post(f"/api/projects/{p}/download", {"paper": "narration"}, 400)["error"]
     d = site.post(f"/api/projects/{p}/download")
     raw = b"".join(site.c.get(f"/api/projects/{p}/part/{d['id']}/{n}").get_data() for n in range(d["parts"]))
     names = zipfile.ZipFile(io.BytesIO(raw)).namelist()

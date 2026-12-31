@@ -7,13 +7,14 @@
 <style>
 :root{--bg:#f3f5f4;--panel:#fff;--ink:#17211f;--dim:#5a6865;--line:#d5dcda;--soft:#e8edeb;--accent:#0b5f6b;--on:#fff;
  --ok:#1d6b3f;--okb:#e0f0e6;--warn:#855000;--warnb:#fbeed3;--bad:#a3271f;--badb:#fae3e0;--info:#33508c;--infob:#e3e9f6;
- --sans:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+ --sans:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+ --read:Charter,"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
 @media (prefers-color-scheme:dark){:root{--bg:#111716;--panel:#1a2221;--ink:#e6ecea;--dim:#9aa9a5;--line:#303b39;--soft:#242e2c;
  --accent:#6cc3cf;--on:#0c1a1c;--ok:#85d3a3;--okb:#17352a;--warn:#ecbd6b;--warnb:#3a2d12;--bad:#f3a097;--badb:#43201d;--info:#a9bff0;--infob:#212d49}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans)}
 h1,h2,h3{line-height:1.25;margin:0;text-wrap:balance}h1{font-size:20px}h2{font-size:18px}h3{font-size:15px}
-p{margin:0 0 8px}a{color:var(--accent)}
+p{margin:0 0 8px}a{color:var(--accent);overflow-wrap:anywhere}
 button,input,select,textarea{font:inherit;color:inherit}
 button{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 12px;cursor:pointer;white-space:nowrap}
 button:hover{border-color:var(--accent)}button.main{background:var(--accent);color:var(--on);border-color:var(--accent)}
@@ -21,24 +22,52 @@ button.small{padding:2px 9px;font-size:13px}button:disabled{opacity:.5;cursor:de
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 input,select,textarea{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
 label{display:block;font-size:13px;color:var(--dim);margin:0 0 10px}label>*{margin-top:3px;color:var(--ink)}
-header{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;padding:12px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
-header select{width:auto;max-width:100%;font-weight:600}header .sp{flex:1}
-nav{display:flex;gap:2px;overflow-x:auto;padding:0 18px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+button.quiet{border-color:transparent;background:none;color:var(--dim)}button.quiet:hover{color:var(--ink);border-color:var(--line)}
+button[aria-busy=true]{opacity:1;color:var(--dim);background:var(--soft);border-color:var(--line)}
+button[aria-busy=true]::before,.reel{content:"";display:inline-block;width:12px;height:12px;margin-right:7px;vertical-align:-1px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:turn .8s linear infinite}
+@keyframes turn{to{transform:rotate(1turn)}}
+header{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;padding:12px 24px;background:var(--panel)}
+header .brand{font-weight:600;color:var(--dim)}header select{width:auto;max-width:100%;font-weight:600}header .sp{flex:1}
+nav{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+nav div{display:flex;gap:2px;overflow-x:auto;padding:0 15px}nav .sub{background:var(--bg);border-top:1px solid var(--line)}nav .sub button{font-size:14px;padding:7px 9px 5px}
 nav button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px 9px 8px;color:var(--dim)}
 nav button[aria-current=page]{color:var(--ink);border-color:var(--accent);font-weight:600}
-nav b{font-weight:600;color:var(--bad);margin-left:4px;font-size:13px}
+nav b{font-weight:600;color:var(--bad);margin-left:5px;font-size:13px}
+.title{font:600 clamp(27px,4vw,40px)/1.12 var(--read);margin:10px 0 8px}.ask{font:italic 19px/1.45 var(--read);color:var(--dim);max-width:60ch;margin:0 0 24px}
+.path{list-style:none;display:grid;grid-template-columns:repeat(6,1fr);margin:0 0 30px;padding:0}
+.path li{position:relative;margin:0;padding:22px 10px 0 0;font-size:14px}.path li::before{content:"";position:absolute;top:6px;left:0;right:0;height:2px;background:var(--line)}
+.path li::after{content:"";position:absolute;top:0;left:0;width:14px;height:14px;border-radius:50%;background:var(--bg);border:2px solid var(--line)}
+.path li.done::before{background:var(--accent)}.path li.done::after{background:var(--accent);border-color:var(--accent)}.path li.now::after{border-color:var(--accent);box-shadow:0 0 0 4px var(--infob)}
+.path strong{display:block}.path li:last-child::before{display:none}
+.todo{background:var(--panel);border:1px solid var(--line);border-radius:10px}.todo>div{padding:15px 18px;display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap}.todo>div+div{border-top:1px solid var(--line)}
+.todo .grow{flex:1 1 300px;min-width:0}.todo p{margin:2px 0 0;color:var(--dim);font-size:14px}.todo strong{font-size:16px}
+details.check{border-top:1px solid var(--line)}details.check summary{display:flex;gap:10px;padding:8px 0;cursor:pointer;font-size:14px}details.check summary span:first-child{flex:1}details.check ul{list-style:none;padding:0 0 8px;font-size:14px}
+.ref{display:inline;padding:0;border:0;background:none;color:var(--accent);text-align:left;white-space:normal;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}.ref.id{white-space:nowrap}
+.load{min-height:52vh;display:grid;place-content:center;justify-items:center;text-align:center;gap:18px}.load h2{font:600 25px/1.25 var(--read);max-width:26ch}
+.load ul{list-style:none;padding:0;margin:0;color:var(--dim);text-align:left}.load li::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:10px;border:1.5px solid var(--dim)}.load li.in{color:var(--ink)}.load li.in::before{background:var(--accent);border-color:var(--accent)}
+.leader{width:104px;height:104px}.leader *{fill:none;stroke:var(--line);stroke-width:1.5}.leader .hand{stroke:var(--accent);stroke-width:3;transform-origin:52px 52px;animation:turn 1.6s linear infinite}
+.agent{display:flex;gap:16px;align-items:center}.agent>svg{flex:none;width:64px;height:64px}.agent>div{flex:1;min-width:0}
+.agent svg *{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.agent svg .page{stroke:var(--line)}
+.agent .look{animation:look 3.2s ease-in-out infinite}@keyframes look{0%,100%{transform:translate(0,0)}35%{transform:translate(15px,7px)}70%{transform:translate(3px,19px)}}
+.agent .ink{stroke-dasharray:34;animation:ink 4.2s linear infinite}.agent .ink+.ink{animation-delay:.5s}.agent .ink+.ink+.ink{animation-delay:1s}@keyframes ink{0%{stroke-dashoffset:34}25%,85%{stroke-dashoffset:0;opacity:1}100%{opacity:0}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}.seg button{border:0;border-radius:0}.seg button+button{border-left:1px solid var(--line)}.seg button[aria-pressed=true]{background:var(--accent);color:var(--on)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px}
+.script{font:19px/1.7 var(--read);max-width:64ch}.script h3{font:600 23px/1.3 var(--read);margin:38px 0 10px;display:flex;gap:12px;align-items:baseline}.script h3:first-child{margin-top:0}.script h3 span,.time{font:13px var(--sans);color:var(--dim);font-variant-numeric:tabular-nums}
+.script p{margin:0 0 15px}.s[role=button]{cursor:pointer;border-radius:3px}.s[role=button]:hover{background:var(--infob)}.s.flag{text-decoration:underline wavy var(--warn) 1px;text-underline-offset:4px}.s.wrong{text-decoration:underline wavy var(--bad) 1.5px;text-underline-offset:4px}
+.air{margin:0 0 14px}.air>div{height:7px;background:var(--soft);border-radius:4px;position:relative;margin:5px 0 3px}.air i{position:absolute;top:0;bottom:0;background:var(--accent);border-radius:4px;min-width:4px}
+.shoot td{padding:12px 16px 12px 0}.shoot td:last-child{font:17px/1.6 var(--read)}.shoot p{margin:0 0 6px}.shoot h3{margin-top:14px}
+dialog.prompt{width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding:0;background:#000;color:#fff}
+.prompt[open]{display:flex;flex-direction:column}.prompt .run{flex:1;min-height:0;overflow-y:auto;padding:0 8vw;font:600 var(--ps,52px)/1.4 var(--sans)}.prompt .run h3{font-size:.42em;color:#9aa9a5;margin:1.6em 0 .6em}.prompt .run p{margin:0 auto .6em;max-width:22em}.prompt .run h3{max-width:52em}
+.prompt .run::before,.prompt .run::after{content:"";display:block;height:34vh}.prompt .run::after{height:64vh}.prompt .ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-top:1px solid #333;background:#111}.prompt button{background:#222;color:#fff;border-color:#444}
 main{max-width:1240px;margin:0 auto;padding:22px 24px 80px}
-section{margin:0 0 28px}.head{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;margin:0 0 12px}.head h2{flex:1;min-width:180px}
+section{margin:0 0 28px;scroll-margin-top:64px}.head{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;margin:0 0 12px}.head h2{flex:1;min-width:180px}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
 .cols{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:24px}.cols>*{min-width:0}
 .dim{color:var(--dim)}.sm{font-size:13px}.id{font:600 12.5px var(--mono);white-space:nowrap}
 .chip{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:4px;background:var(--soft);white-space:nowrap}
 .ok{color:var(--ok);background:var(--okb)}.warn{color:var(--warn);background:var(--warnb)}.bad{color:var(--bad);background:var(--badb)}.info{color:var(--info);background:var(--infob)}
-.gates{display:grid;grid-template-columns:repeat(6,1fr);gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
-.gates div{padding:11px 13px;border-right:1px solid var(--line)}.gates div:last-child{border:0}.gates .now{background:var(--infob)}
-.gates strong{display:block;font-size:14px}
 .rows>*{border-top:1px solid var(--line);padding:12px 0}.rows>*:first-child{border-top:0}
-.row{display:flex;gap:6px 10px;align-items:baseline;flex-wrap:wrap}.row .grow{flex:1 1 320px;min-width:0;overflow-wrap:anywhere}
+.row{display:flex;gap:6px 10px;align-items:baseline;flex-wrap:wrap}.row>.id:first-child{order:1;font-weight:400;font-size:12px;color:var(--dim)}.row .grow{flex:1 1 320px;min-width:0;overflow-wrap:anywhere}
 .quote{border:1px solid var(--line);border-radius:6px;padding:7px 11px;margin:7px 0 0;font-size:14px;overflow-wrap:anywhere;background:var(--bg)}
 dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:0;font-size:14px}dt{color:var(--dim)}dd{margin:0;overflow-wrap:anywhere}
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px}.filters input{flex:1 1 220px;width:auto}.filters select{width:auto}
@@ -51,8 +80,12 @@ dialog.wide{width:min(940px,94vw)}dialog::backdrop{background:#0008}dialog .act{
 ul{margin:4px 0 8px;padding-left:20px}li{margin:3px 0;overflow-wrap:anywhere}
 .err{color:var(--bad);white-space:pre-wrap;font-size:14px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;max-width:90vw;z-index:20}#toast:empty{display:none}
+#work{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);box-shadow:0 6px 24px #0003;padding:10px 18px;border-radius:8px;max-width:90vw;z-index:21}#work:empty,.doing:empty{display:none}.doing{color:var(--dim);font-size:14px;margin:12px 0 0}
 svg text{font:13px var(--sans);fill:var(--ink)}
-@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}.gates{grid-template-columns:1fr 1fr}.gates div{border-bottom:1px solid var(--line)}main{padding:16px 14px 60px}header{padding:10px 14px}nav{padding:0 6px}}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}main{padding:16px 14px 60px}header{padding:10px 14px}header .brand,header [data-refresh]{display:none}header select{flex:1 1 60%}nav div{padding:0 6px}.script{font-size:18px}
+ .path{grid-template-columns:1fr;gap:10px}.path li{padding:0 0 0 26px;display:flex;gap:8px;flex-wrap:wrap}.path li::after{top:4px}.path li::before{top:18px;left:7px;right:auto;width:2px;height:calc(100% - 4px)}
+ .shoot tr:first-child{display:none}.shoot tr,.shoot td{display:block;border:0;padding:0 0 8px}.shoot tr{border-top:1px solid var(--line);padding-top:12px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
 </style>
 </head>
 <body>
@@ -61,6 +94,7 @@ svg text{font:13px var(--sans);fill:var(--ink)}
 <main id="main"></main>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status"></div>
+<div id="work" role="status"></div>
 <script>
 const BOOT=/*BOOT*/null;
 const RO=!!(BOOT&&BOOT.snapshot),WEB=BOOT&&BOOT.web;
@@ -78,6 +112,27 @@ const link=u=>/^https?:\/\//i.test(u||'')?`<a href="${esc(u)}" target="_blank" r
 const live=k=>V.records[k].filter(r=>!r.withdrawn);
 const val=v=>Array.isArray(v)?v.join('; '):v===true?'Yes':v===false?'No':v;
 const empty=t=>`<p class="dim">${t}</p>`;
+const many=(n,one,more)=>`${n} ${n===1?one:more||one+'s'}`;
+const clock=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+const short=(s,n=80)=>{s=String(s??'');return s.length>n?s.slice(0,n-1).trimEnd()+'…':s};
+const when=t=>new Date(/Z$|[+-]\d\d:\d\d$/.test(t)?t:t+'Z');
+const ago=t=>{const m=Math.floor((Date.now()-when(t))/6e4);return m<1?'just now':m<60?many(m,'minute')+' ago':m<1440?many(Math.floor(m/60),'hour')+' ago':many(Math.floor(m/1440),'day')+' ago'};
+
+// Records are shown by what they say. Their IDs stay beside them, and any ID in a text opens its record.
+const KIND={CLM:'claim',SRC:'source',EVD:'evidence',EVT:'event',VIS:'asset',LOOP:'loop',ANG:'angle',QST:'question',CTR:'contradiction',HYP:'hypothesis',CON:'connection',SCH:'search'};
+const find=i=>{const k=KIND[String(i).split('-')[0]];return k&&V?V.records[k]?.find(r=>r.id===i):null};
+const name=r=>r?r.title||r.claim||r.excerpt||r.event||r.description||r.opening_question||r.question||r.summary||r.hypothesis||r.query||(r.entity_a?`${r.entity_a} ${r.relationship} ${r.entity_b}`:''):'';
+const called=(i,n)=>{const r=find(i);return r?`“${short(name(r),n)}”`:String(i||'')};
+const refs=t=>esc(t).replace('set in_use to false, or ask the user to accept the risk','mark them as not used, or accept the risk yourself').replace(/\b(CLM|SRC|EVD|EVT|VIS|LOOP|ANG|QST|CTR|HYP|CON)-\d+\b/g,m=>find(m)?`<button type="button" class="ref id" data-ref="${m}">${m}</button>`:m);
+const named=i=>find(i)?`<button type="button" class="ref" data-ref="${i}">${esc(short(name(find(i)),110))}</button>`:esc(i);
+
+// What the studio is doing now. Every line names real work: nothing here is a made-up percentage.
+function work(t){const el=$('#dlg[open] .doing')||$('#work');clearTimeout(work.t);$('#work').textContent='';const d=$('#dlg .doing');if(d)d.textContent='';if(!t)return;
+  $('#toast').textContent='';el.innerHTML=`<span class="reel"></span><span>${esc(t)}</span>`;work.t=setTimeout(()=>{if(el.lastChild)el.lastChild.textContent=t+'. Still working on it'},8000)}
+const LEADER='<svg class="leader" viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="48"/><circle cx="52" cy="52" r="38"/><path d="M52 0V104M0 52H104"/><path class="hand" d="M52 52V6"/></svg>';
+function opening(title,steps){$('#main').innerHTML=`<div class="load" role="status">${LEADER}<h2>${esc(title)}</h2><ul>${steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div>`}
+const arrived=n=>{const l=$('#main .load')?.querySelectorAll('li')[n];if(l)l.className='in'};
+function stuck(e,slug){$('#main').innerHTML=`<div class="load"><h2>${slug?'This film did not open':'The studio did not open'}</h2><p class="err" role="alert">${esc(e.message)}</p><button class="main" data-again="${esc(slug||'')}">Try again</button></div>`}
 
 function toast(t){$('#toast').textContent=t;clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').textContent='',4500)}
 async function api(path,body,raw){
@@ -86,18 +141,28 @@ async function api(path,body,raw){
   if(WEB&&r.status===401){location.reload();throw Error('Sign in again')}
   if(!r.ok)throw Error(d.error||'Request failed');return d}
 const pa=(p,b,raw)=>api(`projects/${encodeURIComponent(P)}${p?'/'+p:''}`,b,raw);
-async function load(slug){const me=load.n=(load.n||0)+1;if(slug&&slug!==P){DRAFT=null;F={}}P=slug||P;let v=V,a=A;if(P){v=await pa('');if(WEB)a=await pa('agents')}
-  const all=await api('projects');if(me!==load.n)return;V=v;A=a;ALL=all;if(WEB)watch();try{localStorage.studio=P||''}catch{}draw()}
-async function act(fn,done){try{const r=await fn();await load();toast(r&&r.error?r.error:r&&r.message||done);return true}catch(e){const el=$('#dlg[open] .err');if(el)el.textContent=e.message;else toast(e.message);return false}}
+async function load(slug,all){const me=load.n=(load.n||0)+1,fresh=slug&&slug!==V?.project.slug;if(slug&&slug!==P){DRAFT=null;F={}}P=slug||P;
+  if(!P){ALL=all||await api('projects');return draw()}
+  if(fresh){const t=(all||ALL).find(x=>x.slug===P)?.title;opening(t?`Opening ${t}`:'Opening your film',['The film and its records',...(WEB?['What the agents are doing']:[])])}
+  const got=(x,n)=>x.then(r=>{if(me===load.n&&fresh)arrived(n);return r});let v,a,l;
+  try{[v,a,l]=await Promise.all([got(pa(''),0),WEB?got(pa('agents'),1):null,all||api('projects')])}catch(e){if(fresh&&me===load.n)stuck(e,P);throw e}
+  if(me!==load.n)return;V=v;A=a;ALL=l;if(WEB)watch();try{localStorage.studio=P;localStorage.studioTitle=V.project.title}catch{}draw()}
+async function act(fn,done,doing){const b=act.b;act.b=null;if(b){b.disabled=true;b.setAttribute('aria-busy','true')}if(doing)work(doing);
+  try{const r=await fn();await load();work();toast(r&&r.error?r.error:r&&r.message||done);return true}
+  catch(e){work();const el=$('#dlg[open] .err');if(el)el.textContent=e.message;else toast(e.message);return false}
+  finally{if(b){b.disabled=false;b.removeAttribute('aria-busy')}}}
 
 // On the hosted site: files travel in parts, and the page follows the agents while they work.
 async function upload(src,file){if(!WEB)return pa(`source/${src}/upload?name=${encodeURIComponent(file.name)}`,file,1);
   const n=Math.max(1,Math.ceil(file.size/WEB.part)),up=crypto.randomUUID();if(file.size>40*1024*1024)throw Error('Files can be up to 40 MB');
-  for(let i=0;i<n;i++){toast(`Uploading, part ${i+1} of ${n}`);await pa(`part/${up}/${i}`,file.slice(i*WEB.part,(i+1)*WEB.part),1)}
+  for(let i=0;i<n;i++){work(`Uploading ${file.name}, part ${i+1} of ${n}`);await pa(`part/${up}/${i}`,file.slice(i*WEB.part,(i+1)*WEB.part),1)}
   return pa(`source/${src}/upload?name=${encodeURIComponent(file.name)}`,{upload:up,parts:n})}
-async function download(source){toast('Preparing the file');const d=await pa('download',source?{source}:{}),got=[];
-  for(let i=0;i<d.parts;i++){const r=await fetch(`/api/projects/${encodeURIComponent(P)}/part/${d.id}/${i}`);if(!r.ok)throw Error((await r.json()).error);got.push(await r.blob())}
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(got));a.download=d.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+const keep=(blob,file)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
+async function download(what,doing){work(doing);try{
+  if(!WEB){const r=await fetch(`/api/projects/${encodeURIComponent(P)}/paper/${what.paper}`,{headers:{'X-Studio-Token':BOOT.token}});if(!r.ok)throw Error((await r.json()).error);return keep(await r.blob(),/filename="(.+)"/.exec(r.headers.get('Content-Disposition'))[1])}
+  const d=await pa('download',what),got=[];
+  for(let i=0;i<d.parts;i++){if(d.parts>1)work(`${doing}, part ${i+1} of ${d.parts}`);const r=await fetch(`/api/projects/${encodeURIComponent(P)}/part/${d.id}/${i}`);if(!r.ok)throw Error((await r.json()).error);got.push(await r.blob())}
+  keep(new Blob(got),d.name)}finally{work()}}
 const busy=()=>A&&['STARTING','RUNNING'].includes(A.runs[0]?.status);
 function watch(){clearTimeout(watch.t);if(busy())watch.t=setTimeout(follow,6000)}
 async function follow(){const p=P,old=A;try{const a=await pa('agents');if(p!==P)return;A=a;
@@ -107,25 +172,33 @@ async function follow(){const p=P,old=A;try{const a=await pa('agents');if(p!==P)
     const el=$('#agents');if(el)el.innerHTML=agents()}catch{}watch()}
 const RUN={STARTING:'Starting',RUNNING:'Working',PAUSED:'Paused at the limit',DONE:'Finished',STOPPED:'Stopped',FAILED:'Did not start'};
 const RT={STARTING:'info',RUNNING:'info',PAUSED:'warn',DONE:'ok',STOPPED:'warn',FAILED:'bad'};
-const WHOM={research_director:'Research Director',story_architect:'Story Architect',fact_checker:'Fact-Checker'};
+const WHOM={research_director:'Research Director',story_architect:'Story Architect',fact_checker:'Fact-Checker',user:'You',system:'The studio',orchestrator:'The studio'};
 const say=()=>`Use Documentary Studio to continue ${P}`;
 const usd=c=>'$'+(c/100).toFixed(2);
+// The log speaks in codes. These are the same steps in words.
+const DID={'source.retrieved':'fetched','source.fetch_failed':'could not open','script.write':'saved the script, ',audit:'checked line ','doc.write':'wrote the document ','evidence.add':'quoted a source: ','change.propose':'asked you about a change, ','change.decide':'decided on ','project.update':'edited the brief','project.create':'started the film','run.start':'started ','run.stop':'stopped ','gate.reopened':'reopened ','gate.decide':'decided on ','limit.set':'changed the spending limit'};
+function did(l){const[k,v]=l.action.split('.'),t=/^(brief|project|limit)/.test(l.action)?'':GN[l.target]||(find(l.target)?called(l.target,90):/^[a-z_]+$/.test(l.target||'')?words(l.target).toLowerCase():l.target||'');
+  const verb=DID[l.action]??({add:'added',update:'updated',withdraw:'withdrew',attest:'vouched for'}[v]?`${({add:'added',update:'updated',withdraw:'withdrew',attest:'vouched for'})[v]} the ${k} `:words(l.action.replace(/\./g,' ')).toLowerCase()+' ');return`${verb.trimEnd()} ${t}`.trim()}
+const AT={research_director:['Reading and checking sources','<path class="page" d="M12 8h30v44H12zM19 18h16M19 26h16M19 34h10"/><g class="look"><circle cx="28" cy="24" r="8"/><path d="M34 30l7 7"/></g>'],
+ story_architect:['Working on the script','<path class="page" d="M10 8h44v48H10z"/><path class="ink" d="M17 21h30"/><path class="ink" d="M17 32h30"/><path class="ink" d="M17 43h20"/>'],
+ fact_checker:['Checking against the sources','<path class="page" d="M10 8h44v48H10zM30 21h16M30 33h16M30 45h16"/><path class="ink" d="M16 21l3 3 6-7"/><path class="ink" d="M16 33l3 3 6-7"/><path class="ink" d="M16 45l3 3 6-7"/>']};
 function agents(){const[r,...old]=A.runs,on=r&&['STARTING','RUNNING','PAUSED'].includes(r.status);
-  const line=x=>`<div class="row"><span class="grow"><strong>${x.name}</strong></span><span class="chip ${RT[x.status]}">${RUN[x.status]}</span><span class="sm dim">${esc(x.started_at.slice(0,16).replace('T',' '))}${x.linked?'':', '+usd(x.cents)}</span></div>`;
+  const line=x=>`<div class="row"><span class="grow"><strong>${x.name}</strong></span><span class="chip ${RT[x.status]}">${RUN[x.status]}</span><span class="sm dim">started ${ago(x.started_at)}${x.linked?'':', '+usd(x.cents)}</span></div>`;
   const rep=x=>x.report?`<pre style="margin-top:6px">${esc(x.report)}</pre>`:'';
-  return head('Agents',(WEB.agents?`<span class="dim">${usd(A.spent)} of ${usd(A.limit)} used</span><button data-limit>Change limit</button>`:'')+(on?'<button data-stop>Stop</button>':WEB.agents?`<button class="${A.next?'main':''}" data-run>${A.next?`Start ${WHOM[A.next]}`:'Start an agent'}</button>`:'<button data-link>Connect Claude</button>'))+
-  `<div class="box">${!WEB.agents&&!on?(A.next?`<p>Next: ${WHOM[A.next]}. In Claude, with Documentary Studio connected, say:</p><div class="row"><code class="grow">${esc(say())}</code><button class="main" data-say>Copy</button></div>`:'<p>'+(V.project.stage==='DELIVERED'?'This film is finished.':'The agents wait for your decision below.')+'</p>'):''}${r?line(r)+(on&&A.last?`<p class="sm dim" style="margin:6px 0 0">Last saved step, ${esc(A.last.at.slice(11,16))} UTC: ${esc(A.last.action)} ${esc(A.last.target)}</p>`:'')+(r.note?`<p style="margin:8px 0 0">${esc(r.note)}</p>`:'')+(r.report?more('Report',rep(r)):''):WEB.agents?`<p>No agent has worked on this film yet.</p>`:''}
+  const live=r&&busy()?`<div class="agent"><svg viewBox="0 0 64 64" aria-hidden="true">${AT[r.role][1]}</svg><div>${line(r)}<p style="margin:4px 0 0">${AT[r.role][0]} for <em>${esc(V.project.title)}</em>.</p>${A.last?`<p class="sm dim" style="margin:4px 0 0">Last saved step, ${ago(A.last.at)}: ${esc(did(A.last))}</p>`:''}</div></div>`:'';
+  return head('The agents',(WEB.agents?`<span class="dim">${usd(A.spent)} of ${usd(A.limit)} used</span><button class="quiet" data-limit>Change limit</button>`:'')+(on?'<button data-stop>Stop</button>':WEB.agents?`<button class="${A.next?'main':''}" data-run>${A.next?`Start the ${WHOM[A.next]}`:'Start an agent'}</button>`:'<button class="quiet" data-link>Connect Claude</button>'))+
+  `<div class="box">${!WEB.agents&&!on?(A.next?`<p>The ${WHOM[A.next]} is next. In Claude, with Documentary Studio connected, say:</p><div class="row"><code class="grow">${esc(say())}</code><button class="main" data-say>Copy</button></div>`:'<p>'+(V.project.stage==='DELIVERED'?'This film is finished.':'The agents are waiting for your decision.')+'</p>'):''}${live||(r?line(r):WEB.agents?`<p>No agent has worked on this film yet.</p>`:'')}${r?(r.note?`<p style="margin:8px 0 0">${refs(r.note)}</p>`:'')+(r.report?more('Read the report',rep(r)):''):''}
   ${old.length?more(`Earlier runs (${old.length})`,`<div class="rows">${old.map(x=>`<div>${line(x)}${x.note?`<p class="sm">${esc(x.note)}</p>`:''}${rep(x)}</div>`).join('')}</div>`):''}</div>`}
 function run(role){ask({title:'Start an agent',ok:'Start',body:`<label>Agent<select name="role">${Object.entries(WHOM).map(([k,v])=>`<option value="${k}" ${k===(role||A.next)?'selected':''}>${v}</option>`).join('')}</select></label>${area('note','Anything to add for the agent')}<p class="sm dim">This spends money on your Claude account, up to about ${usd(Math.max(0,A.limit-A.spent))} for this film. The writer and the fact-checker hand the script to each other, for up to three checks. You can close this page while they work.</p>`,
-  run:fd=>act(()=>pa('agents/start',{role:fd.get('role'),note:fd.get('note')}),'Started')})}
+  run:fd=>act(()=>pa('agents/start',{role:fd.get('role'),note:fd.get('note')}),'Started',`Waking the ${WHOM[fd.get('role')]}`)})}
 async function linkUp(){const c=await api('connection');ask({title:'Use your Claude subscription',body:(c.connected?`<p>${chip('APPROVED','Connected')} Claude can work on your films.</p><button type="button" class="small" data-unlink>Disconnect Claude</button>`:`<p>The agents work in your own Claude account and count towards your plan's limits.</p>`)+`<h3 style="margin-top:14px">To connect</h3><ol><li>In Claude, open Settings, then Connectors, and add a custom connector.</li><li>Name it <strong>Documentary Studio</strong> and paste this address:<br><code>${esc(c.url)}</code></li><li>Press Connect, sign in here and allow it.</li></ol><p class="sm dim">Then ask Claude to continue a film, or to start a new one. Turn on web search in the conversation. You approve each stage here.</p>`})}
 async function people(){const m=await api('people');ask({title:'People',body:`<div class="rows">${m.map(u=>`<div class="row"><span class="grow">${esc(u.email)}</span>${u.is_admin?chip('x','Owner'):(u.joined?'':chip('PENDING','Invited'))+`<button type="button" class="small" data-invite="${esc(u.email)}">New link</button><button type="button" class="small" data-remove="${u.id}">Remove</button>`}</div>`).join('')}</div><label style="margin-top:14px">Invite by email address<input id="inv" type="email"></label><button type="button" data-invite>Create invitation link</button><p id="invl" style="margin-top:12px;overflow-wrap:anywhere"></p><p class="sm dim">The site sends no email. Copy the link and send it yourself. It works once, for 7 days. Films people make here are paid by your Claude account.</p>`})}
 
 function ask({title,body,ok='Save',run,wide}){const d=$('#dlg');d.className=wide?'wide':'';
-  d.innerHTML=`<form method="dialog"><h2>${esc(title)}</h2><div style="margin-top:12px">${body}</div><p class="err" role="alert"></p><div class="act"><button type="button" data-close>${run?'Cancel':'Close'}</button>${run?`<button class="main" type="submit">${esc(ok)}</button>`:''}</div></form>`;
+  d.innerHTML=`<form method="dialog"><h2>${esc(title)}</h2><div style="margin-top:12px">${body}</div><p class="doing" role="status"></p><p class="err" role="alert"></p><div class="act"><button type="button" data-close>${run?'Cancel':'Close'}</button>${run?`<button class="main" type="submit">${esc(ok)}</button>`:''}</div></form>`;
   d.querySelector('[data-close]').onclick=()=>d.close();
-  d.querySelector('form').onsubmit=async e=>{e.preventDefault();if(!run)return d.close();const b=e.submitter;if(b)b.disabled=true;if(await run(new FormData(e.target)))d.close();else if(b)b.disabled=false};
-  d.showModal()}
+  d.querySelector('form').onsubmit=async e=>{e.preventDefault();if(!run)return d.close();const b=e.submitter,wait=y=>{if(b){b.disabled=y;y?b.setAttribute('aria-busy','true'):b.removeAttribute('aria-busy')}};d.querySelector('.err').textContent='';act.b=null;wait(true);if(await run(new FormData(e.target)))d.close();else wait(false)};
+  if(!d.open)d.showModal()}
 const area=(n,l,v='',r=3)=>`<label>${l}<textarea name="${n}" rows="${r}">${esc(v)}</textarea></label>`;
 
 function input(n,f,v){const l=words(n)+(f.required?' (required)':'')+(f.type==='list'?(f.ref?', IDs separated by commas':', one per line'):'');
@@ -144,40 +217,50 @@ function edit(kind,rec){const fs=BOOT.kinds[kind].fields;
      return act(()=>rec?pa(`record/${kind}/${rec.id}`,{fields:out,reason:fd.get('__reason')}):pa(`record/${kind}`,out),'Saved')}})}
 const DEF={priority:'MAJOR',relationship_type:'INDIRECT',certainty:'UNCERTAIN',license:'UNKNOWN',commercial_use:'NOT_VERIFIED',attribution_required:'UNKNOWN'};
 function withdraw(kind,rid){ask({title:`Withdraw ${rid}`,ok:'Withdraw',body:`<p>The record stays in the history but is no longer used.</p>${area('r','Reason')}`,run:fd=>act(()=>pa(`record/${kind}/${rid}/withdraw`,{reason:fd.get('r')}),`${rid} withdrawn`)})}
-const tools=(kind,r)=>RO?'':`<button class="small" data-edit="${kind}:${r.id}">Edit</button><button class="small" data-wd="${kind}:${r.id}">Withdraw</button>`;
+const tools=(kind,r)=>RO?'':`<button class="small quiet" data-edit="${kind}:${r.id}">Edit</button><button class="small quiet" data-wd="${kind}:${r.id}">Withdraw</button>`;
 const addBtn=k=>RO?'':`<button data-add="${k}">Add ${k}</button>`;
 const head=(t,b='')=>`<div class="head"><h2>${t}</h2>${b}</div>`;
 const dl=o=>`<dl>${Object.entries(o).filter(([,v])=>v!=null&&v!==''&&!(Array.isArray(v)&&!v.length)).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${/^(URL|Asset|Licence page)$/.test(k)?link(v):esc(val(v))}</dd>`).join('')}</dl>`;
+const known=v=>v==='UNKNOWN'?'':v;
+const owed=a=>{const m=[['creator',a.creator],['rights owner',a.rights_owner],['licence',a.license],['commercial use',a.commercial_use==='NOT_VERIFIED'?'':a.commercial_use]].filter(x=>!known(x[1])).map(x=>x[0]);return m.length&&a.in_use?`<p class="sm" style="margin:5px 0">Still to find out: ${m.join(', ')}.</p>`:''};
 const card=(top,body='')=>`<div><div class="row">${top}</div>${body}</div>`;
 const more=(t,b)=>`<details style="margin-top:6px"><summary class="sm dim" style="cursor:pointer">${t}</summary><div style="margin-top:8px">${b}</div></details>`;
 const flag=r=>r.approved?'':chip('PENDING','Waiting for you');
 
 const WHO={RESEARCH:'You',ANGLE:'You',SELF_AUDIT:'Writer',FACT_CHECK:'Fact-checker',RIGHTS:'Fact-checker',DELIVERY:'You'};
-const GN={RESEARCH:'Research',ANGLE:'Angle',SELF_AUDIT:'Writer self-audit',FACT_CHECK:'Fact-check',RIGHTS:'Media rights',DELIVERY:'Delivery'};
+const GN={RESEARCH:'Research',ANGLE:'Angle',SELF_AUDIT:'Script',FACT_CHECK:'Fact-check',RIGHTS:'Pictures and rights',DELIVERY:'Final approval'};
 function decide(g){const b=V.blockers[g];
   const angles=live('angle');
   ask({title:`${GN[g]}: your decision`,ok:'Record decision',body:
-   (b.hard.length?`<h3>Must be fixed before approval</h3><ul>${b.hard.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'')+
-   (b.soft.length?`<h3>Open limitations</h3><ul>${b.soft.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'')+
+   (b.hard.length?`<h3>Must be fixed before approval</h3><ul>${b.hard.map(x=>`<li>${refs(x)}</li>`).join('')}</ul>`:'')+
+   (b.soft.length?`<h3>Open limitations</h3><ul>${b.soft.map(x=>`<li>${refs(x)}</li>`).join('')}</ul>`:'')+
    `<label>Decision<select name="d"><option value="APPROVED" ${b.hard.length?'disabled':''}>Approve</option><option value="REJECTED" ${b.hard.length?'selected':''}>Send back</option></select></label>`+
    (g==='ANGLE'?`<label>Angle<select name="a">${angles.map(a=>`<option value="${a.id}" ${a.recommended?'selected':''}>${a.id}: ${esc(a.title)}</option>`).join('')}</select></label>`:'')+
    (b.soft.length?area('l','To approve, say which limitations you accept and why'):'')+area('n','Notes (needed when sending back)'),
-   run:fd=>act(()=>pa('gate/'+g,{decision:fd.get('d'),notes:fd.get('n'),limitations:fd.get('l'),angle:fd.get('a')}),'Decision recorded')})}
+   run:fd=>act(()=>pa('gate/'+g,{decision:fd.get('d'),notes:fd.get('n'),limitations:fd.get('l'),angle:fd.get('a')}),'Decision recorded',`Recording your decision on ${GN[g].toLowerCase()}`)})}
 
 const T={
 Overview(){const s=V.project.stage,b=V.blockers[s],c=V.coverage,pr=V.project;
   const pend=V.changes.filter(x=>x.approval_status==='PENDING');
   const cov=[['Primary sources inspected',c.primary_sources_accessed,'',true],['Sources not inspected',c.sources_not_inspected,'warn'],['Broken links',c.broken_links,'warn'],['Claims with two or more independent origins',c.independently_corroborated,'',true],['Claims resting on one origin',c.single_origin,'warn'],['Facts resting only on an encyclopedia or summary',c.facts_on_tertiary_only,'warn'],['Claims without evidence',c.claims_without_evidence,'bad'],['Quotes not found in their source',c.quotes_not_found,'bad'],['Contradictions still open',c.open_contradictions,'bad'],['Connections under review',c.connections_under_review,'warn'],['Hypotheses under test',c.hypotheses_under_test,'warn'],['Records that no longer meet their rules',c.broken_records.map(x=>x.id),'bad'],['Assets with unresolved rights',c.assets_unresolved,'bad'],['Search routes never used',c.unused_search_routes.map(words),'warn']];
-  return`${WEB&&A?`<section id="agents">${agents()}</section>`:''}<section><div class="gates">${V.gates.map(g=>`<div class="${g.gate===s?'now':''}"><strong>${GN[g.gate]}</strong><span class="sm dim">${WHO[g.gate]}</span><br>${(g.status==='PENDING'?`<span class="chip ${g.gate===s?'info':''}">${g.gate===s?'Current stage':'Not reached'}</span>`:chip(g.status))}</div>`).join('')}</div></section>
+  const you=[],mineNow=!RO&&WHO[s]==='You';
+  if(pend.length)you.push([`${many(pend.length,'change')} to say yes or no to`,'An agent wants to change research you already approved. The film waits for your answer.','<button class="main" data-go="changes">See the changes</button>']);
+  if(s==='DELIVERED')you.push(['Your film is ready','Every stage has passed. The package holds the script, the sources and the credits.',RO?'':`<button class="main" data-export>${WEB?'Download':'Export'} package</button>`]);
+  else if(mineNow)you.push(b.hard.length?[`${GN[s]}: not ready for you yet`,`${many(b.hard.length,'thing')} must be put right first.`,`<button data-decide="${s}">See what is missing</button>`]:[{RESEARCH:'Read the research and decide',ANGLE:'Choose the angle of the film',DELIVERY:'Give the film your final approval'}[s],{RESEARCH:'The writing starts once you approve it.',ANGLE:'It sets what the film argues and how it opens.',DELIVERY:'The script and the rights have passed their checks.'}[s],`<button class="main" data-decide="${s}">Decide</button>`]);
+  if(s==='RIGHTS'&&c.assets_unresolved.length)you.push([`${many(c.assets_unresolved.length,'picture or sound','pictures and sounds')} not cleared yet`,'Each one needs its rights confirmed, a replacement, or your word that you accept the risk.','<button data-tab="Media">Open pictures</button>']);
+  const state=g=>g.status.startsWith('APPROVED')?['done',g.status==='APPROVED'?'Done':'Done, with notes']:g.gate===s?['now',g.status==='REJECTED'?(s==='RIGHTS'?'Not cleared yet':'Sent back'):'Now']:['','Later'];
+  const row=([l,a,t,good])=>a.length?`<details class="check"><summary><span>${l}</span><span class="chip ${t}">${a.length}</span></summary><ul>${a.map(x=>`<li>${named(x)}</li>`).join('')}</ul></details>`:`<div class="row sm" style="padding:8px 0;border-top:1px solid var(--line)"><span class="grow">${l}</span>${good?'<span class="chip warn">0</span>':'<span class="dim">0</span>'}</div>`;
+  const look=cov.filter(x=>x[1].length&&!x[3]||x[3]&&!x[1].length),fine=cov.filter(x=>!look.includes(x));
+  return`<h1 class="title">${esc(pr.title)}</h1><p class="ask">${esc(pr.central_question||pr.topic)}</p>
+  <ol class="path" aria-label="Stages of the film">${V.gates.map(g=>{const[k,t]=state(g);return`<li class="${k}" ${k==='now'?'aria-current="step"':''}><strong>${GN[g.gate]}</strong><span class="sm dim">${t}${k==='done'?'':`, ${WHO[g.gate]==='You'?'your decision':'the '+WHO[g.gate].toLowerCase()}`}</span></li>`}).join('')}</ol>
+  <section>${head('Waiting for you')}<div class="todo">${you.map(([t,d,x])=>`<div><div class="grow"><strong>${t}</strong><p>${d}</p></div>${x}</div>`).join('')||`<div><div class="grow"><strong>Nothing right now</strong><p>${s==='DELIVERED'?'':`The ${WHO[s].toLowerCase()} has the next step: ${GN[s].toLowerCase()}.`}</p></div></div>`}</div></section>
+  ${WEB&&A?`<section id="agents">${agents()}</section>`:''}
   <div class="cols"><div>
-  <section>${s==='DELIVERED'?head('Approved for delivery'):head(`Next: ${GN[s]}`,!RO&&WHO[s]==='You'?`<button class="main" data-decide="${s}">Decide</button>`:'')}
-  <div class="box">${s==='DELIVERED'?`<p>Every gate has passed. ${WEB?'Download':'Export'} the package to get the finished files.</p>`:
-    (b.hard.length?`<h3>Must be fixed first</h3><ul>${b.hard.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:`<p>Nothing blocks this gate.${WHO[s]==='You'?'':` It is the ${WHO[s].toLowerCase()}'s to decide.`}</p>`)+(b.soft.length?`<h3>Limitations to accept or fix</h3><ul>${b.soft.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'')}
-    ${V.gates.filter(g=>g.gate===s&&g.notes).map(g=>`<p class="dim">${esc(g.notes)}</p>`).join('')}</div></section>
-  ${pend.length?`<section>${head('Changes waiting for you')}<div class="rows">${pend.map(change).join('')}</div></section>`:''}
+  ${pend.length?`<section id="changes">${head('Changes waiting for you')}<div class="rows">${pend.map(change).join('')}</div></section>`:''}
+  ${s!=='DELIVERED'&&(b.hard.length||b.soft.length||V.gates.some(g=>g.gate===s&&g.notes))?`<section>${head(`${GN[s]}: what is still open`)}<div class="box">${b.hard.length?`<h3>Must be fixed first</h3><ul>${b.hard.map(x=>`<li>${refs(x)}</li>`).join('')}</ul>`:''}${b.soft.length?`<h3>Limits to accept or fix</h3><ul>${b.soft.map(x=>`<li>${refs(x)}</li>`).join('')}</ul>`:''}${V.gates.filter(g=>g.gate===s&&g.notes).map(g=>`<p class="dim">${refs(g.notes)}</p>`).join('')}</div></section>`:''}
   <section>${head('Questions',addBtn('question'))}<div class="rows">${live('question').map(q=>card(id(q.id)+`<span class="grow">${esc(q.question)}</span>`+chip(q.priority==='CENTRAL'?'x':'',q.priority==='CENTRAL'?'Central':'')+chip(q.status)+flag(q)+tools('question',q),q.answer_summary||q.notes?`<p class="sm dim" style="margin:5px 0 0">${esc([q.answer_summary,q.notes].filter(Boolean).join(' '))}</p>`:'')).join('')||empty('No questions yet.')}</div></section>
   </div><div>
-  <section>${head('Research coverage')}<div class="scroll"><table>${cov.map(([l,a,t,good])=>`<tr><td>${l}${a.length?`<div class="sm dim">${esc(a.slice(0,12).join(', '))}${a.length>12?` and ${a.length-12} more`:''}</div>`:''}</td><td class="num">${a.length?`<span class="chip ${t}">${a.length}</span>`:good?'<span class="chip warn">0</span>':'<span class="dim">0</span>'}</td></tr>`).join('')}</table></div></section>
+  <section>${head('How solid is the research')}${look.map(row).join('')||'<p>No weak spots found by the checks.</p>'}${fine.length?more(`${many(fine.length,'other check')}`,fine.map(row).join('')):''}</section>
   <section>${head('Brief',RO?'':'<button data-brief>Edit</button>')}${dl({'Topic':pr.topic,'Audience':pr.audience,'Length':pr.duration_minutes+' minutes','Language':pr.language,'Period':pr.time_period,'Places':pr.geographic_scope,'Narration':pr.narration_style,'Visuals':pr.visual_direction,'Purpose':pr.publication_purpose})}</section>
   </div></div>`},
 
@@ -206,11 +289,12 @@ Timeline(){const k=e=>{if(!e.date)return 1e9;const n=e.date[0]==='-',p=e.date.re
 Story(){return head('Narrative angles',addBtn('angle'))+`<div class="rows">${live('angle').map(a=>card(id(a.id)+`<span class="grow"><strong>${esc(a.title)}</strong></span>`+(V.project.approved_angle===a.id?chip('APPROVED'):'')+(a.recommended?chip('INFERENCE','Recommended'):'')+tools('angle',a),`<p style="margin:5px 0">${esc(a.premise)}</p>`+dl({'Driving question':a.driving_question,'The audience assumes':a.audience_assumption,'The evidence shows':a.evidence_reveals,'Stakes':a.stakes,'Evidence':a.evidence_ids,'Risks':a.risks}))).join('')||empty('No angles yet.')}</div>
   <section style="margin-top:28px">${head('Curiosity loops',addBtn('loop'))}<div class="rows">${live('loop').map(l=>card(id(l.id)+`<span class="grow"><strong>${esc(l.opening_question)}</strong></span>`+chip(l.status)+tools('loop',l),dl({'Stakes':l.stakes,'Expectation':l.expected_explanation,'Revelation':l.revelation,'Evidence':l.evidence_ids,'Rehook':l.rehook,'Resolution':l.resolution}))).join('')||empty('No loops yet.')}</div></section>`},
 
-Script(){const s=V.script;if(!V.gates.slice(0,2).every(g=>g.status.startsWith('APPROVED')))return head('Script')+empty('Scriptwriting starts after you approve the research and an angle.');
-  const L=V.lint,body=DRAFT??(s?s.body:'');
-  return head(`Script${s?`, version ${s.version}`:''}`,(s?`<span class="dim">${s.words} words, about ${s.estimated_minutes} of ${s.target_minutes} minutes</span>`:'')+(RO?'':'<button class="main" data-savescript>Save as new version</button>'))+
-  `<div class="cols"><div><label for="ed" class="sm">One sentence per line. End a factual line with its claims, such as [CLM-001]. Start visual directions with &gt;</label><textarea id="ed" ${RO?'readonly':''} spellcheck="true">${esc(body)}</textarea></div><div><h3 style="margin-bottom:8px">Checks on the saved version</h3>${L.length?`<div class="rows">${L.map(i=>`<div class="row">${chip(i.level)}${i.sentence_id?id(i.sentence_id):''}<span class="grow sm">${esc(i.message)}</span></div>`).join('')}</div>`:empty(s?'No issues found.':'Nothing saved yet.')}
-  ${V.versions.length>1?more('Earlier versions',`<table>${V.versions.map(v=>`<tr><td>v${v.version}</td><td>${esc(v.note||'')}</td><td class="dim">${words(v.author)}, ${esc(v.created_at.slice(0,16).replace('T',' '))}</td><td>${RO?'':`<button class="small" data-ver="${v.version}">View</button>`}</td></tr>`).join('')}</table>`):''}</div></div>`},
+Script(){const s=V.script;if(!V.gates.slice(0,2).every(g=>g.status.startsWith('APPROVED')))return head('Script')+empty('Writing starts once you approve the research and choose an angle.');
+  const mode=!s?'edit':RO&&MODE==='edit'?'read':MODE,ok=V.gates.find(g=>g.gate==='FACT_CHECK').status,c=s?.cut,b=(m,t)=>`<button data-mode="${m}" aria-pressed="${m===mode}">${t}</button>`;
+  if(!s&&RO)return head('Script')+empty('Nothing written yet.');
+  const top=head('Script',s?`<span class="dim">Version ${s.version}, ${s.words.toLocaleString()} words, about ${clock(c.seconds)} of ${clock(s.target_minutes*60)}</span>${ok.startsWith('APPROVED')?chip('SUPPORTED',ok==='APPROVED'?'Fact-checked':'Fact-checked, with qualifications'):chip('PENDING','Draft, not fact-checked')}`:'')+
+   (s?`<div class="bar"><span class="seg">${b('read','Read')}${b('shoot','Shooting script')}${RO?'':b('edit','Edit')}</span><button data-prompt>Teleprompter</button>${RO?'':'<button data-paper="narration">Narration (Word)</button><button data-paper="shooting">Shooting script (Word)</button>'}</div>`:'');
+  return top+(mode==='edit'?editor(s):mode==='shoot'?shooting(c):`<div class="cols"><div class="script">${reading(c)}</div><div>${air(c)}${checks()}${older()}</div></div>`)},
 
 'Fact-check'(){if(!V.sentences.length)return head('Fact-check')+empty('There is no script to check yet.');const a=V.audit,sc=V.scores;let sec='';const li={};V.lint.forEach(i=>i.sentence_id&&(li[i.sentence_id]??=[]).push(i));const f=F.audit||'';
   const vis=V.sentences.filter(s=>!f||(s.audit?s.audit.verdict:'PENDING')===f);
@@ -218,14 +302,45 @@ Script(){const s=V.script;if(!V.gates.slice(0,2).every(g=>g.status.startsWith('A
   `<div class="rows">${vis.map(s=>{const h=s.section!==sec?(sec=s.section,`<h3 style="padding-top:18px">${esc(sec)}</h3>`):'';const u=s.audit;return h+card(id(s.id)+`<span class="grow">${esc(s.text)}</span><span class="sm dim">${esc(s.claim_ids.join(', '))}</span>`+chip(u?u.verdict:'PENDING',u?'':'Not audited'),(li[s.id]||[]).map(i=>`<p class="sm" style="margin:5px 0 0">${chip(i.level)} ${esc(i.message)}</p>`).join('')+(u?(u.correction||u.qualification||u.notes?`<p class="sm" style="margin:5px 0 0">${esc([u.correction,u.qualification,u.notes].filter(Boolean).join(' '))}</p>`:'')+u.passages.map(p=>`<div class="quote">“${esc(p.passage)}” ${id(p.source_id)}${p.page?` p. ${p.page}`:''}</div>`).join(''):''))}).join('')}</div>
   <section class="cols" style="margin-top:28px"><div><h3>Research integrity, counted from the audit</h3><table>${Object.entries(sc.integrity).map(([k,v])=>`<tr><td>${words(k)}</td><td class="num">${v}</td></tr>`).join('')}</table></div><div><h3>Storytelling, scored by the writer</h3>${Object.keys(sc.storytelling.scores).length?`<table>${Object.entries(sc.storytelling.scores).map(([k,v])=>`<tr><td>${words(k)}</td><td class="num">${v} of 10</td></tr>`).join('')}</table>`:empty('Not scored yet.')}</div></section>`},
 
-Media(){const rows=pick('asset',['description','creator','rights_owner'],'verification_status');return head('Media assets and rights',addBtn('asset'))+filters('asset','verification_status')+`<div class="rows">${rows.map(a=>card(id(a.id)+`<span class="grow"><strong>${esc(a.description)}</strong></span>`+chip(a.nature,words(a.nature))+chip(a.verification_status,a.verification_status==='HOLD'?'On hold, do not publish':'')+(a.in_use?'':chip('x','Not used'))+tools('asset',a),dl({'Type':words(a.media_type),'Section':a.script_section,'Creator':a.creator,'Rights owner':a.rights_owner,'Licence':[a.license&&a.license.replace(/_/g,' '),a.license_version].filter(Boolean).join(' '),'Commercial use':words(a.commercial_use),'Credit':a.attribution_text,'On-screen label':a.on_screen_label,'Asset':a.asset_url||a.original_source_url,'Licence page':a.license_evidence_url,'Changes made':a.modifications,'Restrictions':a.usage_restrictions,'Notes':a.rights_notes}))).join('')||empty('No assets match.')}</div>`},
+Media(){const rows=pick('asset',['description','creator','rights_owner'],'verification_status');return head('Pictures, sound and rights',addBtn('asset'))+filters('asset','verification_status')+`<div class="rows">${rows.map(a=>card(id(a.id)+`<span class="grow"><strong>${esc(a.description)}</strong></span>`+chip(a.nature,words(a.nature))+chip(a.verification_status,a.verification_status==='HOLD'?'On hold, do not publish':'')+(a.in_use?'':chip('x','Not used'))+tools('asset',a),owed(a)+dl({'Type':words(a.media_type),'Section':a.script_section,'Creator':known(a.creator),'Rights owner':known(a.rights_owner),'Licence':[known(a.license)&&a.license.replace(/_/g,' '),a.license_version].filter(Boolean).join(' '),'Commercial use':a.commercial_use==='NOT_VERIFIED'?'':words(a.commercial_use),'Credit':a.attribution_text,'On-screen label':a.on_screen_label,'Asset':a.asset_url||a.original_source_url,'Licence page':a.license_evidence_url,'Changes made':a.modifications,'Restrictions':a.usage_restrictions,'Notes':a.rights_notes}))).join('')||empty('No assets match.')}</div>`},
 
 Documents(){return head('Documents')+`<div class="rows">${Object.entries(V.docs).map(([k,d])=>card(`<span class="grow"><strong>${words(k)}</strong></span>`+(d?`<span class="sm dim">Version ${d.version}, ${words(d.author)}</span>`:'<span class="sm dim">Not written</span>')+(RO?'':`<button class="small" data-doc="${k}">${d?'Edit':'Write'}</button>`),d?more('Read',`<pre>${esc(d.content)}</pre>`):'')).join('')}</div>`},
 
-History(){return head('Record changes')+`<div class="rows">${[...V.changes].reverse().map(change).join('')||empty('No changes yet.')}</div><section style="margin-top:28px">${head('Activity')}<div class="scroll"><table><tr><th>Time (UTC)</th><th>Who</th><th>What</th><th>Record</th></tr>${V.log.map(l=>`<tr><td class="num" style="white-space:nowrap">${esc(l.at.slice(0,16).replace('T',' '))}</td><td>${words(l.actor)}</td><td>${esc(l.action)}</td><td>${esc(l.target)}</td></tr>`).join('')}</table></div></section>`}};
+History(){return head('Record changes')+`<div class="rows">${[...V.changes].reverse().map(change).join('')||empty('No changes yet.')}</div><section style="margin-top:28px">${head('Activity')}<div class="scroll"><table><tr><th>When</th><th>Who</th><th>What</th></tr>${V.log.map(l=>`<tr><td class="num" style="white-space:nowrap" title="${esc(l.at.slice(0,16).replace('T',' '))} UTC">${ago(l.at)}</td><td>${WHOM[l.actor]||words(l.actor)}</td><td>${esc(words(did(l)).charAt(0)+did(l).slice(1))}</td></tr>`).join('')}</table></div></section>`}};
+
+// ---------- the script, four ways: to read, to shoot from, to edit and to record from
+let MODE='read';
+const flags=()=>{const f={};V.lint.forEach(i=>i.sentence_id&&(f[i.sentence_id]??=[]).push(i));return f};
+function line(i,f){const s=V.sentences[i],bad=s.audit&&['UNSUPPORTED','INCORRECT','DISPUTED'].includes(s.audit.verdict)||(f[s.id]||[]).some(x=>x.level==='HARD'),open=s.claim_ids.length||f[s.id]||s.audit;
+  return`<span class="s ${bad?'wrong':f[s.id]?'flag':''}" ${open?`role="button" tabindex="0" data-sent="${s.id}"`:''}>${esc(s.text)}</span>`}
+function reading(c){const f=flags();return c.sections.map(x=>`<h3>${esc(x.title)} <span>${clock(x.start)}</span></h3>${x.beats.filter(b=>b.sentences.length).map(b=>`<p>${b.sentences.map(i=>line(i,f)).join(' ')}</p>`).join('')}`).join('')}
+const CUE={visual:'Picture',text:'On screen',archival:'Archive',asset:'Asset'};
+function shooting(c){const f=flags();const cue=q=>q.cue==='duration'?'':q.cue==='asset'?(q.value.match(/VIS-\d+/g)||[]).map(i=>{const a=find(i);return a?`<p>${named(i)} ${chip(a.verification_status,a.verification_status==='HOLD'?'Not cleared':'')}${a.on_screen_label?` <span class="sm dim">Label on screen: ${esc(a.on_screen_label)}</span>`:''}</p>`:''}).join(''):`<p><strong>${CUE[q.cue]||words(q.cue)}:</strong> ${refs(q.value)}</p>`;
+  return`<table class="shoot"><tr><th style="width:56px">Time</th><th style="width:42%">Picture</th><th>Narration</th></tr>${c.sections.map(x=>`<tr><td></td><td colspan="2"><h3>${esc(x.title)}</h3></td></tr>${x.beats.map(b=>`<tr><td class="time">${b.start===null?'':clock(b.start)}</td><td>${b.cues.map(cue).join('')}</td><td>${b.sentences.map(i=>`<p>${line(i,f)}</p>`).join('')}</td></tr>`).join('')}`).join('')}</table>`}
+function air(c){const l=c.loops.filter(x=>x.opens!==null&&x.closes!==null);return l.length?`<section><h3>Questions in the air</h3><p class="sm dim">Each bar runs from where the film raises a question to where it answers it.</p>${l.map(x=>`<div class="air"><span class="sm">${named(x.id)}</span><div><i style="left:${x.opens/c.seconds*100}%;width:${Math.max(0,x.closes-x.opens)/c.seconds*100}%"></i></div><span class="time">${clock(x.opens)} to ${clock(x.closes)}</span></div>`).join('')}</section>`:''}
+function checks(){const seen=i=>i.level==='WARN'&&['LOOKS_FACTUAL','NEEDS_HEDGE','NUMBER_NOT_IN_EVIDENCE'].includes(i.code)&&['SUPPORTED','NOT_FACTUAL'].includes(V.sentences.find(s=>s.id===i.sentence_id)?.audit?.verdict),L=V.lint.filter(i=>!seen(i)),old=V.lint.filter(seen);
+  const list=x=>`<div class="rows">${x.map(i=>{const s=V.sentences.find(x=>x.id===i.sentence_id);return`<div>${s?`<button class="ref" data-sent="${s.id}">${esc(short(s.text,90))}</button>`:''}<div class="row sm">${chip(i.level)}<span class="grow">${refs(i.message)}</span></div></div>`}).join('')}</div>`;
+  return`<section><h3>Before you record</h3>${L.length?'<p class="sm dim">Found by the automatic checks on this version.</p>'+list(L):empty('The automatic checks found nothing left to do.')}${old.length?more(`${many(old.length,'warning')} the Fact-Checker has already looked at`,list(old)):''}</section>`}
+const older=()=>V.versions.length>1?more('Earlier versions',`<table>${V.versions.slice(1).map(v=>`<tr><td>Version ${v.version}</td><td>${esc(v.note||'')}<div class="sm dim">${WHOM[v.author]||words(v.author)}, ${ago(v.created_at)}</div></td><td>${RO?'':`<button class="small" data-ver="${v.version}">View</button>`}</td></tr>`).join('')}</table>`):'';
+const editor=s=>`<div class="cols"><div><div class="row" style="margin-bottom:8px"><label for="ed" class="sm grow">One sentence per line. End a factual line with its claims, such as [CLM-001]. Start visual directions with &gt;</label><button class="main" data-savescript>Save as new version</button></div><textarea id="ed" spellcheck="true">${esc(DRAFT??(s?s.body:''))}</textarea></div><div>${s?checks()+older():''}</div></div>`;
+function claimCard(i){const c=find(i);if(!c)return'';return`<div style="margin-top:16px"><div class="row"><span class="grow"><strong>${esc(c.claim)}</strong></span>${chip(c.classification)}${id(c.id)}</div>${live('evidence').filter(e=>e.claim_id===i).map(e=>`<div class="quote">${e.stance==='CONTRADICTS'?chip('REJECTED','Contradicts')+' ':''}“${esc(e.excerpt)}”<div class="row sm" style="margin-top:4px"><span class="grow">${named(e.source_id)}${e.page_or_timestamp?', '+esc(e.page_or_timestamp):''}</span>${chip(e.match_status)}</div></div>`).join('')}${c.limitations?.length?`<p class="sm dim" style="margin:6px 0 0">${refs(c.limitations.join(' '))}</p>`:''}</div>`}
+function showLine(i){const s=V.sentences.find(x=>x.id===i),u=s.audit;ask({title:'What this line rests on',wide:1,body:`<p style="font:20px/1.5 var(--read)">${esc(s.text)}</p><div class="row">${chip(u?u.verdict:'PENDING',u?'':'Not fact-checked yet')}${id(s.id)}</div>${(flags()[i]||[]).map(x=>`<p class="sm" style="margin:8px 0 0">${chip(x.level)} ${esc(x.message)}</p>`).join('')}${u?`<p class="sm" style="margin:8px 0 0">${refs([u.correction,u.qualification,u.notes].filter(Boolean).join(' '))}</p>`+u.passages.map(p=>`<div class="quote">“${esc(p.passage)}”<div class="sm" style="margin-top:4px">${named(p.source_id)}${p.page?`, page ${p.page}`:''}</div></div>`).join(''):''}${s.claim_ids.map(claimCard).join('')||'<p class="dim" style="margin-top:12px">This line cites no claim.</p>'}`})}
+function showRecord(i){const r=find(i),k=KIND[i.split('-')[0]],skip=/^(id|project|created_at|updated_at|created_by|withdrawn|approved|document|failures|canonical_url|metadata|origins|in_use|recommended)$/;
+  ask({title:words(k),wide:1,body:k==='claim'?claimCard(i):`<p style="font-size:17px"><strong>${esc(name(r))}</strong> ${id(i)}</p><dl>${Object.entries(r).filter(([n,v])=>!skip.test(n)&&v!==name(r)&&v!==null&&v!==''&&!(Array.isArray(v)&&!v.length)&&typeof v!=='boolean').map(([n,v])=>`<dt>${words(n)}</dt><dd>${/^https?:/.test(v)?link(v):/^[A-Z_]+$/.test(v)?words(v):refs(val(v))}</dd>`).join('')}</dl>`})}
+function prompter(){const d=$('#dlg'),c=V.script.cut;let pace=1,size=innerWidth<700?34:52,on=false,at=0,last=0;d.className='prompt';
+  d.innerHTML=`<div class="run" tabindex="0">${c.sections.map(x=>`<h3>${esc(x.title)}</h3>${x.beats.flatMap(b=>b.sentences).map(i=>`<p>${esc(V.sentences[i].text)}</p>`).join('')}`).join('')}</div><div class="ctl"><button data-p="go">Start</button><button data-p="slow">Slower</button><button data-p="fast">Faster</button><span class="time" id="pace"></span><button data-p="small">Smaller</button><button data-p="big">Bigger</button><span style="flex:1"></span><button data-p="end">Close</button></div>`;
+  const r=d.querySelector('.run'),go=d.querySelector('[data-p=go]'),wpm=+V.project.words_per_minute,show=()=>{d.style.setProperty('--ps',size+'px');$('#pace').textContent=`${Math.round(wpm*pace)} words a minute`;go.textContent=on?'Pause':'Start'};
+  const text=()=>r.lastElementChild.offsetTop+r.lastElementChild.offsetHeight-r.firstElementChild.offsetTop;
+  const step=t=>{if(!on||!d.open)return;if(last){at+=(t-last)/1000*pace*text()/c.seconds;r.scrollTop=at}last=t;if(at>=text()){on=false;show()}else requestAnimationFrame(step)};
+  const toggle=()=>{on=!on;last=0;at=r.scrollTop>=text()?0:r.scrollTop;show();if(on)requestAnimationFrame(step)};
+  d.onclick=e=>{const p=e.target.dataset.p,where=r.scrollTop/r.scrollHeight;if(!p)return;if(p==='go')toggle();else if(p==='end')d.close();else if(p==='slow')pace=Math.max(.5,pace-.05);else if(p==='fast')pace=Math.min(2,pace+.05);else size=Math.max(22,Math.min(110,size+(p==='big'?6:-6)));show();if(p==='big'||p==='small'){r.scrollTop=where*r.scrollHeight;at=r.scrollTop}};
+  r.addEventListener('wheel',()=>{at=r.scrollTop},{passive:true});r.addEventListener('scroll',()=>{if(Math.abs(r.scrollTop-at)>4)at=r.scrollTop});
+  d.onkeydown=e=>{if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}};
+  d.onclose=()=>{on=false;d.onclick=d.onkeydown=d.onclose=null;d.className='';d.innerHTML=''};show();d.showModal();r.focus()}
 
 function change(c){const d=c.op==='UPDATE'?Object.keys(c.new_value).map(k=>`<dt>${words(k)}</dt><dd><del class="dim">${esc(val(c.previous_value[k])||'empty')}</del><br>${esc(val(c.new_value[k])||'empty')}</dd>`).join(''):c.new_value?Object.entries(c.new_value).map(([k,v])=>`<dt>${words(k)}</dt><dd>${esc(val(v))}</dd>`).join(''):'';
-  return card(id(c.id)+`<span class="grow">${words(c.agent)}: ${words(c.op).toLowerCase()} ${id(c.record_id)}. ${esc(c.reason)}</span>`+chip(c.approval_status)+(c.approval_status==='PENDING'&&!RO?`<button class="small main" data-chg="${c.id}:1">Accept</button><button class="small" data-chg="${c.id}:0">Reject</button>`:''),d?`<dl style="margin-top:6px">${d}</dl>`:'')}
+  const wait=c.approval_status==='PENDING',who=WHOM[c.agent]||words(c.agent),verb={ADD:['wants to add','added'],UPDATE:['wants to change','changed'],WITHDRAW:['wants to withdraw','withdrew']}[c.op]||['proposes','changed'];
+  return card(id(c.id)+`<span class="grow"><strong>${who==='You'?'You':'The '+who.replace(/^The /,'')}</strong> ${verb[wait?0:1]} ${named(c.record_id)}<div class="sm dim">${refs(c.reason)}</div></span>`+chip(c.approval_status,wait?'Waiting for you':'')+(wait&&!RO?`<button class="small main" data-chg="${c.id}:1">Accept</button><button class="small" data-chg="${c.id}:0">Reject</button>`:''),d?wait?`<dl style="margin-top:6px">${d}</dl>`:more('Before and after',`<dl>${d}</dl>`):'')}
 function pick(k,fs,st){const q=(F[k+'q']||'').toLowerCase(),s=F[k];return live(k).filter(r=>(!s||r[st]===s)&&(!q||[r.id,...fs.map(f=>r[f])].join(' ').toLowerCase().includes(q)))}
 function filters(k,st){const c={};live(k).forEach(r=>c[r[st]]=(c[r[st]]||0)+1);return`<div class="filters"><input type="search" data-q="${k}q" value="${esc(F[k+'q']||'')}" placeholder="Search" aria-label="Search"><select data-filter="${k}" aria-label="Filter"><option value="">All (${live(k).length})</option>${Object.entries(c).map(([v,n])=>`<option value="${v}" ${F[k]===v?'selected':''}>${esc(LABEL[v]||words(v))} (${n})</option>`).join('')}</select></div>`}
 function graph(cs){const names=[...new Set(cs.flatMap(c=>[c.entity_a,c.entity_b]))],n=names.length,W=1000,H=Math.max(300,Math.min(640,n*44)),rx=300,ry=H/2-38;
@@ -234,30 +349,39 @@ function graph(cs){const names=[...new Set(cs.flatMap(c=>[c.entity_a,c.entity_b]
   return`<div class="box scroll" style="margin-bottom:14px"><svg viewBox="0 0 ${W} ${H}" style="min-width:640px;width:100%;display:block" role="img" aria-label="Map of ${cs.length} connections between ${n} people, places and events. The list below gives the same information.">${cs.map(c=>{const[a,b]=[pos[c.entity_a],pos[c.entity_b]],k=[c.entity_a,c.entity_b].sort().join('|'),o=(seen[k]=(seen[k]||0)+1)-1,mx=(a[0]+b[0])/2+(W/2-(a[0]+b[0])/2)*.25+o*26,my=(a[1]+b[1])/2+(H/2-(a[1]+b[1])/2)*.25+o*26;const st=c.status==='REJECTED'?'var(--bad)':c.status==='SUPPORTED'?'var(--ok)':'var(--dim)';
     return`<path d="M${a} Q${mx},${my} ${b}" fill="none" stroke="${st}" stroke-width="${{LOW:1.2,MODERATE:2.2,HIGH:3.5}[c.confidence]}" ${c.relationship_type==='INDIRECT'?'stroke-dasharray="6 5"':''}/><text x="${(a[0]+2*mx+b[0])/4}" y="${(a[1]+2*my+b[1])/4}" text-anchor="middle" style="font:600 11.5px var(--mono);paint-order:stroke;stroke:var(--panel);stroke-width:5px">${c.id}</text>`}).join('')}${names.map(x=>{const[X,Y]=pos[x],r=X>W/2+40,l=X<W/2-40;return`<circle cx="${X}" cy="${Y}" r="6" fill="var(--accent)"/><text x="${X+(r?12:l?-12:0)}" y="${Y+(r||l?4:Y<H/2?-13:22)}" text-anchor="${r?'start':l?'end':'middle'}"><title>${esc(x)}</title>${esc(cut(x))}</text>`}).join('')}</svg><p class="sm dim" style="margin:6px 0 0">Thicker lines mean higher confidence. Dashed lines are indirect. Green is supported, red is rejected, grey is under review.</p></div>`}
 
+const GROUPS=[['Home',['Overview']],['Research',['Sources','Evidence','Connections','Timeline']],['Story',['Story']],['Script',['Script']],['Fact-check',['Fact-check']],['Pictures',['Media']],['Records',['Documents','History']]];
 function draw(){
-  $('#top').innerHTML=`<h1>Documentary Studio</h1>`+(RO?`<span><strong>${esc(V.project.title)}</strong></span><span class="chip info">Read-only copy</span>`:`<select id="proj" aria-label="Project">${ALL.map(p=>`<option value="${esc(p.slug)}" ${p.slug===P?'selected':''}>${esc(p.title)}</option>`).join('')||'<option>No projects yet</option>'}</select><button data-new>New project</button><span class="sp"></span><button data-refresh ${V?'':'hidden'}>Refresh</button><button data-export ${V?'':'hidden'}>${WEB?'Download':'Export'} package</button>`+(WEB?`${WEB.admin?'<button data-people>People</button>':''}<button data-out title="${esc(WEB.email)}">Sign out</button>`:''));
-  if(!V){$('#nav').innerHTML='';$('#main').innerHTML='<h2>Start your first documentary</h2><p>'+(WEB?'Give a topic. The Research Director investigates it, then waits for your decision.':'Create a project here, or run <code>/documentary your topic</code> in Claude Code.')+'</p><button class="main" data-new>New project</button>';return}
+  $('#top').innerHTML=`<span class="brand">Documentary Studio</span>`+(RO?`<span><strong>${esc(V.project.title)}</strong></span><span class="chip info">Read-only copy</span>`:`<select id="proj" aria-label="Film">${ALL.map(p=>`<option value="${esc(p.slug)}" ${p.slug===P?'selected':''}>${esc(p.title)}</option>`).join('')||'<option>No films yet</option>'}</select><button class="quiet" data-new>New film</button><span class="sp"></span><button class="quiet" data-refresh ${V?'':'hidden'}>Refresh</button><button data-export ${V?'':'hidden'}>${WEB?'Download':'Export'} package</button>`+(WEB?`${WEB.admin?'<button class="quiet" data-people>People</button>':''}<button class="quiet" data-out title="${esc(WEB.email)}">Sign out</button>`:''));
+  if(!V){$('#nav').innerHTML='';$('#main').innerHTML='<div class="load"><h2>What should your first film find out?</h2><p>'+(WEB?'Give it a topic. The Research Director looks into it, then waits for your decision.':'Create a film here, or run <code>/documentary your topic</code> in Claude Code.')+'</p><button class="main" data-new>New film</button></div>';return}
   const c=V.coverage,n={Overview:V.changes.filter(x=>x.approval_status==='PENDING').length,Evidence:c.quotes_not_found.length+c.open_contradictions.length,Script:V.lint.filter(i=>i.level==='HARD').length,'Fact-check':V.audit.UNSUPPORTED+V.audit.INCORRECT+V.audit.DISPUTED,Media:c.assets_unresolved.length,Timeline:c.timeline_issues.length};
-  $('#nav').innerHTML=Object.keys(T).map(t=>`<button data-tab="${t}" ${t===TAB?'aria-current="page"':''}>${t}${n[t]?`<b aria-label="${n[t]} to resolve">${n[t]}</b>`:''}</button>`).join('');
+  const g=GROUPS.find(x=>x[1].includes(TAB)),sum=x=>x.reduce((a,t)=>a+(n[t]||0),0),tab=(t,l,on,k)=>`<button data-tab="${t}" ${on?'aria-current="page"':''}>${l}${k?`<b aria-label="${k} to resolve">${k}</b>`:''}</button>`;
+  $('#nav').innerHTML=`<div>${GROUPS.map(x=>tab(x[1][0],x[0],x===g,sum(x[1]))).join('')}</div>`+(g[1].length>1?`<div class="sub">${g[1].map(t=>tab(t,t,t===TAB,n[t])).join('')}</div>`:'');
   $('#main').innerHTML=T[TAB]()}
 const rec=s=>{const[k,i]=s.split(':');return[k,V.records[k].find(r=>r.id===i)]};
-document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-sent][role]')){e.preventDefault();showLine(e.target.dataset.sent)}});
+document.addEventListener('click',async e=>{const b=e.target.closest('button,[data-sent]');if(!b)return;const d=b.dataset;act.b=b.closest('dialog')||b.matches('[data-sent]')?null:b;
+  if(d.sent)return showLine(d.sent);if(d.ref)return showRecord(d.ref);
+  if(d.mode){if(DRAFT!==null&&d.mode!=='edit')toast('Your edits are kept, but not saved yet');MODE=d.mode;return draw()}
+  if('prompt'in d)return prompter();
+  if(d.paper){b.disabled=true;try{await download({paper:d.paper},d.paper==='narration'?`Laying out the narration of ${V.project.title}`:`Laying out picture beside narration for ${V.project.title}`)}catch(x){toast(x.message)}b.disabled=false;return}
+  if(d.go)return $('#'+d.go)?.scrollIntoView({block:'start'});
+  if('again'in d)return d.again?load(d.again).catch(()=>{}):start();
   if(d.tab){TAB=d.tab;draw();scrollTo(0,0)}
   else if(d.add)edit(d.add);else if(d.edit)edit(...rec(d.edit));else if(d.wd)withdraw(...d.wd.split(':'));
   else if(d.decide)decide(d.decide);
-  else if(d.chg){const[c,y]=d.chg.split(':');b.disabled=true;await act(()=>pa('change/'+c,{approve:y==='1'}),y==='1'?'Accepted':'Rejected');b.disabled=false}
-  else if(d.fetch){const[s,a]=d.fetch.split(':');b.disabled=true;b.textContent='Retrieving…';await act(()=>pa('fetch/'+s,{archive:!!a}),`${s} retrieved`);draw()}
-  else if(d.text){try{const r=await pa('text/'+d.text);ask({title:d.text,wide:1,body:`<pre>${esc(r.text.replace(/\f/g,'\n\n[next page]\n\n'))||'This document has no readable text.'}</pre>`})}catch(x){toast(x.message)}}
-  else if(d.upload){const i=document.createElement('input');i.type='file';i.onchange=()=>i.files[0]&&act(()=>upload(d.upload,i.files[0]),'File imported');i.click()}
+  else if(d.chg){const[c,y]=d.chg.split(':');const r=V.changes.find(x=>x.id===c)?.record_id;await act(()=>pa('change/'+c,{approve:y==='1'}),y==='1'?'Accepted':'Rejected',y==='1'?`Applying the change to ${called(r,60)}`:`Leaving ${called(r,60)} as it was`)}
+  else if(d.fetch){const[s,a]=d.fetch.split(':');await act(()=>pa('fetch/'+s,{archive:!!a}),`Fetched ${called(s,60)}`,`Fetching ${called(s,60)}${a?' from the web archive':''}`)}
+  else if(d.text){try{const r=await pa('text/'+d.text);ask({title:short(name(find(d.text)),90),wide:1,body:`<pre>${esc(r.text.replace(/\f/g,'\n\n[next page]\n\n'))||'This document has no readable text.'}</pre>`})}catch(x){toast(x.message)}}
+  else if(d.upload){const i=document.createElement('input');i.type='file';i.onchange=()=>i.files[0]&&act(()=>upload(d.upload,i.files[0]),'File imported',`Uploading ${i.files[0].name}`);i.click()}
   else if(d.attest)ask({title:'Vouch for this passage',ok:'I checked it',body:`<p>Use this for photographs, scans or recordings the studio cannot read. It counts as evidence on your word.</p>${area('r','How did you check it?')}`,run:fd=>act(()=>pa('attest/'+d.attest,{reason:fd.get('r')}),'Recorded')});
-  else if('savescript'in d){const body=$('#ed').value;ask({title:'Save a new version',body:`<p>Changed sections go back to the fact-checker.</p>${area('n','What changed?','',2)}`,run:async fd=>{const ok=await act(()=>pa('script',{body,note:fd.get('n')}),'Saved');if(ok){DRAFT=null;draw()}return ok}})}
+  else if('savescript'in d){const body=$('#ed').value;ask({title:'Save a new version',body:`<p>Changed sections go back to the fact-checker.</p>${area('n','What changed?','',2)}`,run:async fd=>{const ok=await act(()=>pa('script',{body,note:fd.get('n')}),'Saved',`Saving version ${(V.script?.version||0)+1} and checking every line`);if(ok){DRAFT=null;draw()}return ok}})}
   else if(d.ver){try{const s=await pa('script/'+d.ver);ask({title:`Version ${d.ver}`,wide:1,body:`<pre>${esc(s.body)}</pre>`})}catch(x){toast(x.message)}}
   else if(d.doc)ask({title:words(d.doc),wide:1,body:area('c','Text, in Markdown',V.docs[d.doc]?.content,18),run:fd=>act(()=>pa('doc/'+d.doc,{content:fd.get('c')}),'Saved')});
   else if('brief'in d){const ks=['title','topic','central_question','audience','duration_minutes','words_per_minute','genre','time_period','geographic_scope','language','narration_style','visual_direction','research_depth','publication_purpose'];ask({title:'Edit brief',body:ks.map(k=>input(k,{type:'text'},V.project[k])).join(''),run:fd=>act(()=>pa('brief',Object.fromEntries(ks.filter(k=>fd.get(k)!==(V.project[k]??'')).map(k=>[k,fd.get(k)]))),'Saved')})}
-  else if('new'in d)ask({title:'New project',ok:'Create project',body:['title','topic','central_question','duration_minutes','visual_direction'].map(k=>input(k,{type:'text',required:k==='title'||k==='topic'},k==='duration_minutes'?'10':'')).join('')+(WEB?`${WEB.agents?'<label>Spending limit in US dollars<input name="limit" inputmode="decimal" value="25"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="go" value="1" checked style="width:auto;margin:0"> Start the research now</label>':''}`:''),run:async fd=>{const{go,...o}=Object.fromEntries([...fd].filter(([,v])=>v));try{const p=await api('projects',o);TAB='Overview';let m='';if(go)try{DRAFT=null;F={};P=p.slug;await pa('agents/start',{role:'research_director'})}catch(x){m=x.message}await load(p.slug);if(m)toast(m);return true}catch(x){$('#dlg .err').textContent=x.message}}});
-  else if('refresh'in d)act(async()=>{},'Up to date');
+  else if('new'in d)ask({title:'New film',ok:'Create film',body:['title','topic','central_question','duration_minutes','visual_direction'].map(k=>input(k,{type:'text',required:k==='title'||k==='topic'},k==='duration_minutes'?'10':'')).join('')+(WEB?`${WEB.agents?'<label>Spending limit in US dollars<input name="limit" inputmode="decimal" value="25"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="go" value="1" checked style="width:auto;margin:0"> Start the research now</label>':''}`:''),run:async fd=>{const{go,...o}=Object.fromEntries([...fd].filter(([,v])=>v));work(`Setting up ${o.title}`);try{const p=await api('projects',o);TAB='Overview';let m='';if(go)try{DRAFT=null;F={};P=p.slug;await pa('agents/start',{role:'research_director'})}catch(x){m=x.message}await load(p.slug);work();if(m)toast(m);return true}catch(x){work();$('#dlg .err').textContent=x.message}}});
+  else if('refresh'in d)act(async()=>{},'Up to date',`Checking ${V.project.title} for news`);
   else if('run'in d)run();
-  else if('stop'in d)ask({title:'Stop the agent?',ok:'Stop the agent',body:'<p>What it has saved so far stays.</p>',run:()=>act(()=>pa('agents/stop',{}),'Stopped')});
+  else if('stop'in d)ask({title:'Stop the agent?',ok:'Stop the agent',body:'<p>What it has saved so far stays.</p>',run:()=>act(()=>pa('agents/stop',{}),'Stopped','Stopping the agent')});
   else if('limit'in d)ask({title:'Spending limit for this film',body:`<label>US dollars<input name="limit" inputmode="decimal" value="${(A.limit/100).toFixed(2)}"></label><p class="sm dim">Agents pause when they reach it. The last step can go slightly over. Raising it lets a paused agent carry on.</p>`,run:fd=>act(()=>pa('agents/limit',{limit:fd.get('limit')}),'Saved')});
   else if('say'in d){try{await navigator.clipboard.writeText(say());toast('Copied. Paste it into Claude')}catch{toast('Select the text and copy it')}}
   else if('link'in d)linkUp().catch(x=>toast(x.message));
@@ -265,13 +389,15 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   else if('people'in d)people().catch(x=>toast(x.message));
   else if('invite'in d){try{const r=await api('people',{email:d.invite||$('#inv').value});$('#invl').textContent=r.link;$('#dlg .err').textContent=''}catch(x){$('#dlg .err').textContent=x.message}}
   else if(d.remove){if(b.textContent==='Remove'){b.textContent='Remove for good?';return}try{const r=await api(`people/${d.remove}/remove`,{});$('#dlg').close();toast(r.message)}catch(x){$('#dlg .err').textContent=x.message}}
-  else if('out'in d){await fetch('/auth/logout',{method:'POST',headers:{'X-Studio-Token':'web','Content-Type':'application/json'},body:'{}'});location.reload()}
-  else if(d.dl||('export'in d&&WEB)){b.disabled=true;try{await download(d.dl)}catch(x){toast(x.message)}b.disabled=false}
-  else if('export'in d)act(async()=>{const r=await pa('export',{});return{message:`Exported ${r.files} files to ${r.folder}`}})});
-document.addEventListener('change',e=>{if(e.target.id==='proj'){load(e.target.value).catch(x=>toast(x.message))}else if(e.target.dataset.filter!==undefined){F[e.target.dataset.filter]=e.target.value;draw()}});
+  else if('out'in d){try{localStorage.clear()}catch{}await fetch('/auth/logout',{method:'POST',headers:{'X-Studio-Token':'web','Content-Type':'application/json'},body:'{}'});location.reload()}
+  else if(d.dl||('export'in d&&WEB)){b.disabled=true;try{await download(d.dl?{source:d.dl}:{},d.dl?`Getting ${called(d.dl,60)}`:`Packing ${V.project.title}`)}catch(x){toast(x.message)}b.disabled=false}
+  else if('export'in d)act(async()=>{const r=await pa('export',{});return{message:`Exported ${r.files} files to ${r.folder}`}},'',`Packing ${V.project.title}`)});
+document.addEventListener('change',e=>{if(e.target.id==='proj'){load(e.target.value).catch(()=>{})}else if(e.target.dataset.filter!==undefined){F[e.target.dataset.filter]=e.target.value;draw()}});
 document.addEventListener('input',e=>{if(e.target.id==='ed')DRAFT=e.target.value;else if(e.target.dataset.q){const k=e.target.dataset.q,at=e.target.selectionStart;F[k]=e.target.value;draw();const n=$(`[data-q="${k}"]`);n.focus();n.setSelectionRange(at,at)}});
-if(RO)draw();else{
-  api('projects').then(a=>{ALL=a;let s;try{s=localStorage.studio}catch{}const p=a.find(x=>x.slug===s)||a.at(-1);return p?load(p.slug):draw()}).catch(e=>{$('#main').textContent=e.message})}
+function start(){let s,t;try{s=localStorage.studio;t=localStorage.studioTitle}catch{}
+  opening(s&&t?`Opening ${t}`:'Opening your studio',['Your films']);
+  return api('projects').then(a=>{const p=a.find(x=>x.slug===s)||a.at(-1);ALL=a;if(p)return load(p.slug,a).catch(()=>{});P=null;draw()}).catch(e=>stuck(e))}
+if(RO)draw();else start();
 </script>
 </body>
 </html>

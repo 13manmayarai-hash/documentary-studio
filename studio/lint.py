@@ -17,6 +17,9 @@ _CLICHES = ("little did they know", "little did he know", "little did she know",
             "but here's the thing", "what happened next will", "you won't believe", "changed everything",
             "changed the world forever", "let that sink in", "tapestry", "delve into", "shocked the world",
             "the rest is history")
+ASSET = re.compile(r"VIS-\d+")
+BREATH = 30         # more words than this in one sentence are hard to say in one go
+QUIET = 60          # seconds of film that may pass with no question open
 _NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
 _QUOTE = re.compile(r"[\"\u201c]([^\"\u201c\u201d]{12,})[\"\u201d]")
 
@@ -60,6 +63,56 @@ def parse_script(body):
             sents.append({"section": section, "text": text,
                           "claim_ids": re.findall(r"CLM-\d+", t.group(1)) if t else []})
     return {"sections": order, "sentences": sents, "cues": cues, "loops": loops, "bad": bad}
+
+
+def cut(parsed, wpm):
+    """The script in running order with times: sections made of beats, where a beat is what is on screen and what is
+    said over it. Times come from the word count at the narrator's pace, so they are estimates."""
+    at, starts = 0.0, []
+    for s in parsed["sentences"]:
+        starts.append(at)
+        at += len(s["text"].split()) * 60 / wpm
+    starts.append(at)
+    out, n = [], 0
+    for sec in parsed["sections"]:
+        beats, last = [], None
+        items = [(c["after"], 0, c) for c in parsed["cues"] if c["section"] == sec] + [
+            (i, 1, i) for i, s in enumerate(parsed["sentences"]) if s["section"] == sec]
+        for _, kind, x in sorted(items, key=lambda i: i[:2]):
+            if not beats or (kind == 0 and last == 1):
+                beats.append({"start": None, "cues": [], "sentences": []})
+            b, last = beats[-1], kind
+            if kind:
+                b["sentences"].append(x)
+                b["start"] = starts[x] if b["start"] is None else b["start"]
+                n = x + 1
+            else:
+                b["cues"].append({"cue": x["cue"], "value": x["value"]})
+        said = [i for b in beats for i in b["sentences"]]
+        out.append({"title": sec, "start": starts[said[0]] if said else starts[n],
+                    "end": starts[said[-1] + 1] if said else starts[n], "beats": beats})
+    loops = {}
+    for l in parsed["loops"]:
+        x = loops.setdefault(l["loop_id"], {"id": l["loop_id"], "opens": None, "closes": None})
+        if x[l["action"]] is None:
+            x[l["action"]] = starts[l["at"]]
+    return {"seconds": at, "sections": out, "loops": list(loops.values())}
+
+
+def quiet_stretches(c):
+    """(from, to) in seconds wherever the film runs on with no question open."""
+    out, at = [], 0.0
+    spans = sorted((l["opens"], l["closes"]) for l in c["loops"]
+                   if l["opens"] is not None and l["closes"] is not None and l["closes"] > l["opens"])
+    for a, b in [*spans, (c["seconds"], c["seconds"])]:
+        if a - at > QUIET:
+            out.append((at, a))
+        at = max(at, b)
+    return out
+
+
+def clock(seconds):
+    return f"{int(seconds // 60)}:{int(seconds % 60):02d}"
 
 
 def _numbers(s):
@@ -117,6 +170,8 @@ def lint_script(st, p):
         for c in _CLICHES:
             if c in low:
                 flag("WARN", "CLICHE", f"Stock phrase: \"{c}\"", sid)
+        if len(text.split()) > BREATH:
+            flag("WARN", "LONG_SENTENCE", f"{len(text.split())} words. Hard to say in one breath, so split it", sid)
         if low in seen:
             flag("WARN", "REPEATED", f"Same sentence as {seen[low]}", sid)
         seen.setdefault(low, sid)
@@ -143,6 +198,15 @@ def lint_script(st, p):
         if not any(c["section"] == sec and c["cue"] in ("visual", "graphic", "map", "archival", "asset")
                    for c in parsed["cues"]):
             flag("WARN", "NO_VISUAL", f"Section '{sec}' has no visual direction")
+    pr = st.project(p)
+    c = cut(parsed, float(pr["words_per_minute"]))
+    if loops and set(loops) <= set(opened) & set(closed):
+        for a, b in quiet_stretches(c):
+            flag("WARN", "NO_OPEN_QUESTION", f"From {clock(a)} to {clock(b)} no question is open. Let the next one open "
+                 "before the last one closes")
+    target = float(pr["duration_minutes"]) * 60
+    if abs(c["seconds"] - target) > target * .15:
+        flag("WARN", "OFF_LENGTH", f"Runs about {clock(c['seconds'])}, and the brief asks for {clock(target)}")
     return out
 
 

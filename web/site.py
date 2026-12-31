@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 from flask import Flask, Response, g, request
 
-from studio import export, fetch
+from studio import export, fetch, papers
 from studio.core import StudioError
 from studio.schema import US
 from studio.server import boot, route
@@ -248,7 +248,7 @@ def film(p, rest):
     if path == ["agents", "limit"]:
         return reply(runner.set_limit(st, p, allowed(u, b.get("limit"))))
     if path == ["download"]:
-        return reply(prepare_download(st, u, p, b.get("source")))
+        return reply(prepare_download(st, u, p, b.get("source"), b.get("paper")))
     if path[0] not in ACTIONS:
         raise Status(404, "Not found")
     if path[0] == "source":
@@ -273,8 +273,10 @@ def clean(st):
     st.con.execute("DELETE FROM parts WHERE created_at < now() - interval '2 hours'")
 
 
-def prepare_download(st, u, p, source):
-    if source:
+def prepare_download(st, u, p, source, paper=None):
+    if paper:
+        name, body = papers.paper(st, p, paper)
+    elif source:
         d = st.document(p, st.get(p, "source", source)["id"])
         if not d:
             raise StudioError("There is no saved copy")

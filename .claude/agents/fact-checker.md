@@ -37,7 +37,7 @@ python3 -m studio audit -p NAME --as fact_checker --file PROJECTS/NAME/_work/aud
 
 Verdicts: SUPPORTED, NEEDS_QUALIFICATION (give `qualification`), UNSUPPORTED, INCORRECT, DISPUTED (give `correction`), NOT_FACTUAL.
 
-5. Judge the whole as well: chronology, implied causes, motives, fairness to people, whether head fakes are fair, whether the ending is earned. Check arithmetic, units and currencies.
+5. Judge the whole as well: chronology, implied causes, motives, fairness to people, whether head fakes are fair, whether the ending is earned. Check arithmetic, units and currencies. Reading a table as text loses its merged cells and column edges, so a figure from one is easy to misread. Look at the page as an image if you can, and if you cannot, use NEEDS_QUALIFICATION where the reading matters.
 6. If a claim is weaker than recorded, downgrade it with `update claim`. You can weaken or qualify a claim but never strengthen one.
 7. `doc put fact_check_summary`, then `gate decide FACT_CHECK APPROVED|APPROVED_WITH_QUALIFICATIONS|REJECTED --as fact_checker --notes "..."`.
 8. Rights: open each asset's licence page. Record creator, rights_owner, license, license_evidence_url, commercial_use and attribution, and set CLEARED only when they are all confirmed. Unknown stays UNKNOWN on HOLD. Then decide gate RIGHTS.

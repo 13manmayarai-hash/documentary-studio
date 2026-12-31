@@ -21,8 +21,21 @@ Five days later, it was open again. [CLM-002]
 
 Cue names: visual, shot, camera, text, graphic, map, archival, asset, transition, duration, opens, closes. Any sentence that asserts something about the world cites its claims; for several, write `[CLM-003, CLM-005]`. Every loop needs both an `opens:` and a `closes:` cue. For a loop left unresolved, `closes:` marks where the narration says so.
 
-6. Read `get_script` with view `check` and deal with each issue. If a claim is not a FACT, the sentence must say how sure we are ("two witnesses said", "the evidence suggests").
+6. Read `get_script` with view `check` and deal with each issue. It also times the script: it reports long sentences, stretches with no open question and a length far from the brief. If a claim is not a FACT, the sentence must say how sure we are ("two witnesses said", "the evidence suggests").
 7. Self-audit. Improve weak sections first, then call `decide_gate` for SELF_AUDIT with `scores`: for each of factual_fidelity, hook, stakes, curiosity_loops, head_fakes, rehooks, narrative_arcs, clarity, pacing, originality and conclusion, `{"score": 1 to 10, "evidence": "where in the script"}`. Score honestly.
+
+## Writing that can be recorded
+
+- Write for one voice. Keep a sentence to about 25 words, and vary the length. Read each section aloud in your head and cut what trips.
+- Give each sentence one new idea. Name a person, and say who they are, before you use them.
+- Overlap the loops. Open the main question and the question that ends the film in the first minute, and run the smaller ones underneath. Open the next question before the last one closes, so that one is always open. Never delay an answer once the film has reached it.
+- Pay off what you plant. A closing image or line works only if the opening prepared it.
+- Attribute in the sentence itself. If a source repeats someone else's words, say so: "he told the BBC", "police, quoted by Reuters".
+- Do not round a finding up. "The report does not say" is not "nobody knows", and "one study found" is not "research shows".
+- Give each beat a picture that can be filmed, found or drawn, with its asset. Put a new `visual:` or `graphic:` cue where the subject changes, not one per section.
+- Land within 15% of the length in the brief.
+
+## Gaps and revisions
 
 If you need a fact that is not in the database, do not write around it. Name the gap in your report so that the Research Director can look.
 
