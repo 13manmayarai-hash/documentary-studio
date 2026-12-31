@@ -19,7 +19,7 @@ button{font:inherit;font-weight:600;padding:10px 20px;border:1px solid var(--ink
 button[aria-busy=true]::before{content:"";display:inline-block;width:13px;height:13px;margin-right:8px;vertical-align:-1px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:turn .8s linear infinite}
 @keyframes turn{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important}}
-p.err{color:var(--bad);font:inherit;margin:14px 0 0;min-height:1.5em}
+p.also{font:inherit;font-size:14px;color:var(--dim);margin:26px 0 0}p.also a,label a{color:inherit}label.tick{display:flex;gap:9px;font-weight:400;align-items:baseline}label.tick input{width:auto;margin:0}p.err{color:var(--bad);font:inherit;margin:14px 0 0;min-height:1.5em}
 </style>
 </head>
 <body>
@@ -33,19 +33,27 @@ const M={
  login:['Documentary Studio','Research, write and fact-check a film. You decide at every stage.',email+pw('Password','current-password'),'Sign in','Signing in'],
  setup:['Set up your studio','Use the setup code from the site\'s environment variables. This also resets the owner\'s password.','<label>Setup code<input name="code" type="password" autocomplete="off" required></label>'+email+pw('New password, 10 characters or more','new-password'),'Continue','Setting up your studio'],
  join:['Join the studio','Choose a password. The site\'s owner can open the films you make here.',pw('New password, 10 characters or more','new-password'),'Continue','Opening your studio'],
+ start:['Choose your password','Then your studio is ready. Your films are private to your account.',pw('Password, 10 characters or more','new-password'),'Open my studio','Opening your studio'],
+ reset:['Choose a new password','This signs you out everywhere else and disconnects Claude.',pw('New password, 10 characters or more','new-password'),'Save and sign in','Saving your password'],
+ signup:['Create your account',(BOOT.plan?`You chose ${esc(BOOT.plan.name)}, $${BOOT.plan.price}${BOOT.plan.per==='month'?' a month':' once'}. You pay after your account is open.`:'Start free, without a card.')+' We send a link to your email address, and you choose a password there.',email+'<label class="tick"><input name="terms" type="checkbox" required><span>I accept the <a href="/terms" target="_blank">terms</a> and have read the <a href="/privacy" target="_blank">privacy policy</a></span></label>','Send me the link','Sending the link'],
+ forgot:['Forgot your password?','Enter your email address. We send you a link to choose a new one.',email,'Send me the link','Sending the link'],
+ closed:['Not open yet','New accounts are not open yet. If you were invited, use the link you were sent.','',''],
+ no_mail:['Ask for a new link','This site cannot send email yet. The site\'s owner can make you a link to choose a new password.','',''],
  allow:['Connect Claude to your studio?','Claude will be able to create films, and research, write and fact-check the films of '+esc(BOOT.email)+'. It cannot approve anything for you. Allow this only if you just started it yourself, in '+esc(BOOT.app)+'.','','Allow','Connecting Claude'],
  bad_request:['This cannot continue',esc(BOOT.why),'',''],
  no_database:['No database yet','Connect a Postgres database to this project in your host\'s settings, then deploy again.','','']}[BOOT.mode];
-document.querySelector('main').innerHTML=`<h1>${M[0]}</h1><p>${M[1]}</p>${M[3]?`<form>${M[2]}<button>${M[3]}</button>${BOOT.mode==='allow'?'<button type="button" id="no">Cancel</button>':''}<p class="err" role="alert"></p></form>`:''}`;
+const ALSO=BOOT.mode==='login'?(BOOT.mail?'<a href="/forgot">Forgot your password?</a>':'')+(BOOT.signup?`${BOOT.mail?'<br>':''}New here? <a href="/signup">Create an account</a>`:''):BOOT.mode==='signup'?'Already have an account? <a href="/login">Sign in</a>':['forgot','closed','no_mail'].includes(BOOT.mode)?'<a href="/login">Back to sign in</a>':'';
+document.querySelector('main').innerHTML=`<h1>${M[0]}</h1><p>${M[1]}</p>${M[3]?`<form>${M[2]}<button>${M[3]}</button>${BOOT.mode==='allow'?'<button type="button" id="no">Cancel</button>':''}<p class="err" role="alert"></p></form>`:''}${ALSO?`<p class="also">${ALSO}</p>`:''}`;
 document.body.className=BOOT.mode==='login'?'':'long';
 const f=document.querySelector('form'),send=(to,body)=>fetch(to,{method:'POST',headers:{'X-Studio-Token':'web','Content-Type':'application/json'},body:JSON.stringify(body)});
 const answer=async allow=>{const r=await send('/authorize',{allow,request:BOOT.request}),d=await r.json();if(r.ok)location.href=d.to;else throw Error(d.error)};
 const no=document.querySelector('#no');if(no)no.onclick=()=>answer(false).catch(e=>f.querySelector('.err').textContent=e.message);
 if(f)f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button'),err=f.querySelector('.err'),wait=y=>{b.disabled=y;b.textContent=y?M[4]:M[3];y?b.setAttribute('aria-busy','true'):b.removeAttribute('aria-busy')};wait(true);err.textContent='';
   if(BOOT.mode==='allow'){try{await answer(true)}catch(x){err.textContent=x.message;wait(false)}return}
-  const body=Object.fromEntries(new FormData(f));if(BOOT.mode==='join')body.token=location.hash.slice(1);
-  try{const r=await send('/auth/'+BOOT.mode,body);
-    if(r.ok)return BOOT.again?location.reload():location.replace('/');err.textContent=(await r.json()).error}
+  const body=Object.fromEntries(new FormData(f));if(['join','start','reset'].includes(BOOT.mode))body.token=location.hash.slice(1);if(BOOT.mode==='signup'){body.terms=body.terms==='on';body.plan=BOOT.plan?.id}
+  try{const r=await send('/auth/'+(['start','reset'].includes(BOOT.mode)?'join':BOOT.mode),body);
+    if(r.ok&&['signup','forgot'].includes(BOOT.mode)){document.querySelector('main').innerHTML=`<h1 tabindex="-1">Check your email</h1><p>We sent a message to ${esc(body.email)}. Open the link in it to go on. If nothing arrives in a few minutes, look in the spam folder.</p>`;return document.querySelector('h1').focus()}
+    if(r.ok)return BOOT.again?location.reload():location.replace(BOOT.mode==='start'&&BOOT.plan&&BOOT.plan!=='free'?'/account?buy='+BOOT.plan:'/');err.textContent=(await r.json()).error}
   catch{err.textContent='The site did not answer. Try again in a moment.'}
   wait(false)};
 </script>

@@ -13,11 +13,18 @@ from . import details, plans
 
 PAGES = {"/home": "home", "/pricing": "pricing", "/start-here": "guide", "/privacy": "privacy", "/terms": "terms"}
 
+LEGAL = ("privacy", "terms")
+
 
 def waiting():
     """What the owner still has to give before visitors may see these pages."""
     return (details.missing() + (["approved prices"] if plans.PROPOSED else [])
             + ([] if find_spec("web.checks") else ["the Script Check feature"]))
+
+
+def closed(name):
+    """The terms and privacy policy open with the details alone, because sign-up asks people to accept them."""
+    return bool(details.missing() if name in LEGAL else waiting())
 
 
 def launched():
@@ -46,12 +53,12 @@ def join(plan, label, second=False):
 
 def show(name):
     text = render_template(f"{name}.html", page=name, fonts=export.font_css(linked=True), plans=plans.PLANS, money=money,
-                           open=plans.signups_open(), give=give, mail=mail, join=join, waiting=waiting(),
+                           open=plans.signups_open(), give=give, mail=mail, join=join, waiting=waiting() if closed(name) else [],
                            connector=f"{request.host_url}mcp")
     r = Response(text, content_type="text/html; charset=utf-8")
     r.headers["Content-Security-Policy"] = ("default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src data:; "
                                             "form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
-    if launched():
+    if not closed(name):
         r.headers["X-Robots-Tag"] = "all"
     return r
 
@@ -59,7 +66,7 @@ def show(name):
 def add_to(app, viewer):
     def make(name):
         def page():
-            if not launched():
+            if closed(name):
                 u = viewer()
                 if not (u and u["is_admin"]):
                     return redirect("/login")

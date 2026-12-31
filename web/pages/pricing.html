@@ -20,7 +20,8 @@
 <p class="who">{{ who }}</p>
 <ul>
 {% if p.checks %}<li>{{ p.checks }} script check{{ 's' if p.checks > 1 }}{{ ' a month' if p.per == 'month' }}</li><li>Up to {{ '{:,}'.format(p.words) }} words in a script</li><li>Re-check your revised versions of the same script</li><li>A Word report you can send to a client</li>{% endif %}
-{% if key != 'check' %}<li>{% if p.films is none %}As many researched films as you like{% else %}{{ p.films }} researched film{{ 's' if p.films != 1 }}{% endif %}</li>{% endif %}
+{% if key != 'check' %}<li>{% if p.films is none %}As many researched films as you like{% else %}{{ p.films }} researched film{{ 's' if p.films != 1 }} at a time{% endif %}</li>{% endif %}
+<li>{{ '{:,}'.format(p.storage_mb) }} MB of storage</li>
 </ul>
 <div class="end">{{ join(key, label, key != 'check') }}</div></div>
 {% endfor %}

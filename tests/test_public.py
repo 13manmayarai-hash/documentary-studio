@@ -29,7 +29,11 @@ def test_unfinished_pages_are_for_the_owner_only(site, monkeypatch):
                 m.setattr(plans, "PROPOSED", True)
             else:
                 m.setattr(public, "find_spec", lambda name: None)
+            shut = ALL if gap == "a detail" else [x for x in ALL if public.PAGES[x] not in public.LEGAL]
             for path in ALL:
+                if path not in shut:
+                    assert site.app.test_client().get(path).status_code == 200
+                    continue
                 for c in (site.app.test_client(), guest):
                     r = c.get(path)
                     assert r.status_code == 302 and r.headers["Location"] == "/login"
@@ -66,6 +70,17 @@ def test_prices_and_sign_up_come_from_the_plans(site, monkeypatch):
         t = c.get(path).get_data(as_text=True)
         assert "/signup" not in t
     assert "Sign-up is not open yet" in c.get("/pricing").get_data(as_text=True)
+
+
+def test_sign_up_waits_for_the_terms(site, monkeypatch):
+    finish(monkeypatch)
+    monkeypatch.setenv("SIGNUPS", "open")
+    monkeypatch.setattr(plans.mail, "ready", lambda: True)
+    assert plans.signups_open()
+    for k in details.ASK:
+        with monkeypatch.context() as m:
+            m.setattr(details, k, "")
+            assert not plans.signups_open(), k
 
 
 def test_details_are_escaped(site, monkeypatch):
