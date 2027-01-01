@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Terms | Documentary Studio{% endblock %}
+{% block about %}The agreement between you and Documentary Studio.{% endblock %}
+{% block css %}.hero{padding-bottom:12px}{% endblock %}
+{% block main %}
+<div class="hero"><h1>Terms</h1><p class="lead">Your work stays yours. We provide a tool that helps you check it, and what you publish is your decision.</p></div>
+<div class="prose">
+<p>In effect from {{ give('DATE') }}. This is an agreement between you and {{ give('NAME') }}, {{ give('ADDRESS') }}. By making an account you accept it.</p>
+<h2>Your account</h2>
+<p>You must be 18 or over. Give a real email address, keep your password to yourself, and tell us if someone else gets in. If you sign up for a company, you confirm that you may do so.</p>
+<h2>Claude</h2>
+<p>The checking and writing run in your own Claude account. You need one, you pay Anthropic for it, and their terms apply to it. If Claude is down or you reach its limits, our work waits too.</p>
+<h2>What a report is, and is not</h2>
+<p>A report records what was found on the day of the check. The program confirms that a quoted passage appears in the saved source. An AI model judges whether that passage supports your line, and it can be wrong. Sources can be wrong as well.</p>
+<p>A report does not guarantee that a script is true, complete or safe to publish. It is not legal advice, and it does not clear anything for insurance or rights. You are responsible for what you publish.</p>
+<h2>Your work</h2>
+<p>You keep all rights in your scripts, files and films. You let us store, copy and process them only as needed to run the studio for you. You confirm that you may upload what you upload.</p>
+<h2>What you may not do</h2>
+<ul>
+<li>Break the law, or use the studio to harass someone or to make false claims look supported.</li>
+<li>Change a report and present it as ours.</li>
+<li>Try to reach other people’s accounts, overload the site or get round its limits.</li>
+<li>Resell access without our written agreement.</li>
+</ul>
+<h2>Paying</h2>
+<p>Prices are on the <a href="/pricing">pricing page</a>, and tax may be added. A single check is paid once. A monthly plan renews each month until you cancel, which you can do at any time. It then runs to the end of the month you paid for. We will email you at least 30 days before a price rise.</p>
+<h2>Refunds</h2>
+<p>{{ give('REFUNDS') }} Rights the law gives you as a consumer still apply.</p>
+<h2>Ending this</h2>
+<p>You can delete your account at any time. We may suspend or close an account that breaks these terms. Unless the matter is urgent, we will write first and give you a chance to fix it. If we close the studio, we will give you time to download your work.</p>
+<h2>If something goes wrong</h2>
+<p>We provide the studio as it is, and cannot promise that it will always be available or free of faults. As far as the law allows, we are not liable for indirect losses or lost income, or for claims about what you publish. Our total liability is limited to what you paid us in the 12 months before the problem. Nothing here limits liability that the law does not let us limit.</p>
+<h2>Changes and law</h2>
+<p>We will email you before a change to these terms that matters. If you do not accept it, you can cancel. The law of {{ give('LAW') }} governs this agreement, and its courts decide disputes, unless the law where you live says otherwise.</p>
+<p>Questions go to {{ mail() }}.</p>
+</div>
+{% endblock %}

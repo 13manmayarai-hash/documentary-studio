@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}{% endblock %}</title>
+<meta name="description" content="{% block about %}{% endblock %}">
+<style>
+{{ fonts|safe }}
+:root{--bg:#fff;--ink:#181b22;--dim:#5a6070;--line:#dce0e8;--soft:#f3f5f9;--accent:#2446cf;--on:#fff;--tint:#e8edff;--mark:#ffe064;--onmark:#181b22;--warn:#7a5000;--bad:#b3261e;
+ --sans:"Libre Franklin","Franklin Gothic Medium","Helvetica Neue",Arial,sans-serif;--read:Literata,Charter,Georgia,serif;--type:"Courier Prime","Courier New",monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#13151a;--ink:#eceef3;--dim:#a4abba;--line:#363c49;--soft:#1f232c;--accent:#9db1ff;--on:#10131b;--tint:#272f4d;--mark:#f0cf3a;--warn:#e6ba5e;--bad:#ff9085}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans)}
+a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--dim)}a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+mark{background:var(--mark);color:var(--onmark);padding:.04em .22em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:var(--bg);padding:8px;z-index:3}
+.note{background:var(--mark);color:var(--onmark);padding:10px 28px;font-size:14px}.note p{margin:0}
+.top{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:baseline;padding:18px 28px;max-width:1240px;margin:0 auto}
+.top>a{text-decoration:none;font-size:15px;font-weight:550;padding:7px 12px;border-radius:8px}.top>a:hover{background:var(--soft)}.top>a[aria-current]{background:var(--accent);color:var(--on)}
+.top .brand{font-weight:800;letter-spacing:-.01em;margin:0 auto 0 -12px}
+main{max-width:1240px;margin:0 auto;padding:0 28px 80px}
+h1{font-size:clamp(38px,6.6vw,84px);line-height:1;font-weight:800;letter-spacing:-.035em;margin:0 0 22px;text-wrap:balance}
+h2{font-size:clamp(25px,3vw,34px);line-height:1.15;font-weight:750;letter-spacing:-.02em;margin:0 0 16px;text-wrap:balance}
+h3{font-size:17px;font-weight:700;margin:0 0 4px}
+p{margin:0 0 14px}.lead{font:20px/1.5 var(--read);max-width:52ch;text-wrap:pretty}.dim{color:var(--dim)}.sm{font-size:14px}
+.go{display:inline-block;font-weight:600;padding:11px 20px;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:var(--on);text-decoration:none}.go:hover{opacity:.86}
+.go.second{background:none;color:var(--accent)}
+.acts{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:26px 0 0}
+.hero{padding:clamp(36px,8vh,96px) 0 clamp(40px,7vh,72px)}.hero h1{max-width:17ch}
+section{padding:44px 0;border-top:1px solid var(--line)}
+.split{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:20px 64px}
+.prose{max-width:66ch}.prose h2{margin-top:44px;font-size:24px}.prose h3{margin-top:24px}.prose li{margin:0 0 8px}.prose ul,.prose ol{padding-left:22px}
+code{font:15px/1.4 var(--type);background:var(--soft);padding:2px 6px;overflow-wrap:anywhere}
+{% block css %}{% endblock %}
+footer{border-top:1px solid var(--line)}footer div{max-width:1240px;margin:0 auto;padding:24px 28px 48px;display:flex;flex-wrap:wrap;gap:8px 24px;font-size:14px;color:var(--dim)}footer span{margin-right:auto}
+@media(max-width:820px){.top,main,footer div{padding-left:18px;padding-right:18px}.note{padding:10px 18px}.top .brand{flex-basis:100%}.top{gap:2px 4px}.top .brand+a{margin-left:-12px}.split{grid-template-columns:minmax(0,1fr)}section{padding:34px 0}.lead{font-size:18px}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+{% if waiting %}<div class="note"><p><strong>Only you can see this page.</strong> Visitors cannot yet, because these are missing: {{ waiting|join(', ') }}.</p></div>{% endif %}
+<nav class="top" aria-label="Site">
+<a class="brand" href="/">Documentary Studio</a>
+{% for path, name, label in (('/pricing', 'pricing', 'Pricing'), ('/start-here', 'guide', 'How to start'), ('/login', '', 'Sign in')) %}<a href="{{ path }}"{% if name == page %} aria-current="page"{% endif %}>{{ label }}</a>
+{% endfor %}</nav>
+<main id="main">{% block main %}{% endblock %}</main>
+<footer><div><span>{{ give('NAME') }}</span><a href="/privacy">Privacy</a><a href="/terms">Terms</a><span style="margin:0">{{ mail() }}</span></div></footer>
+</body>
+</html>

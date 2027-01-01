@@ -37,6 +37,10 @@ The same studio can run on your own domain, with sign-in. The films, their evide
 4. In **Settings > Domains**, add your domain and create the DNS record Vercel shows.
 5. Open the site and create the owner's account with the setup code. Invite other people from **People**.
 
+### The public pages
+
+The site has a home page, prices, a starting guide, a privacy policy and terms at `/home`, `/pricing`, `/start-here`, `/privacy` and `/terms`. Until they are finished only the owner can open them, and a visitor to `/` gets the sign-in page. A yellow bar on each page lists what is missing. The privacy policy and terms open as soon as `web/details.py` is complete, and nobody can sign up before that. The rest also needs Script Check, and approved prices (`PROPOSED = False` in `web/plans.py`). Have a lawyer read the privacy policy and terms first.
+
 ### Use your Claude plan
 
 1. In Claude, open **Settings > Connectors** and add a custom connector named Documentary Studio, with the address `https://your-site/mcp`. In Claude Code you can run `claude mcp add --transport http documentary-studio https://your-site/mcp`, then `/mcp` to sign in.

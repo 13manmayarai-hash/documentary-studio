@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Script Check for documentary channels | Documentary Studio{% endblock %}
+{% block about %}Check a finished documentary script line by line, and get a report showing the source or the problem behind each one.{% endblock %}
+{% block css %}
+.sheet{border-top:2px solid var(--ink);padding:26px 0 0}
+.line{display:grid;grid-template-columns:52px minmax(0,7fr) minmax(0,5fr);gap:0 28px;padding:0 0 26px}
+.line .t{font-size:13px;line-height:42px;color:var(--dim);font-variant-numeric:tabular-nums}
+.line .say{font:clamp(21px,2.4vw,30px)/1.4 var(--read);margin:0;max-width:30ch}
+.line .why{font-size:14px;line-height:1.5;padding-top:6px}.why strong{display:block}.why.bad strong{color:var(--bad)}.why.warn strong{color:var(--warn)}
+.why q{font-family:var(--read);font-size:15px}.why p{margin:0 0 4px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px}.facts>div{border-top:1px solid var(--line);padding:14px 0 18px}.facts p{margin:0}
+.steps{list-style:none;counter-reset:n;margin:0;padding:0}.steps li{counter-increment:n;display:grid;grid-template-columns:34px 1fr;padding:14px 0;border-top:1px solid var(--line)}.steps li::before{content:counter(n);color:var(--dim)}.steps p{margin:0}
+@media(max-width:820px){.line{grid-template-columns:minmax(0,1fr)}.line .t{display:none}.line .why{border-left:2px solid var(--line);padding:2px 0 2px 14px;margin-top:10px}.facts{grid-template-columns:minmax(0,1fr)}}
+{% endblock %}
+{% block main %}
+<div class="hero">
+<h1>Find the wrong line before your viewers do.</h1>
+<p class="lead">Script Check is for YouTube documentary channels. Bring a finished script. Your own Claude checks it line by line, and you get a report showing the source, or the problem, behind each one.</p>
+<div class="acts">{{ join('free', 'Check a script free') if plans.free.checks else join('check', 'Check a script') }}<a href="/pricing">See prices</a></div>
+<p class="dim sm" style="margin-top:14px">You need a Claude account. The checking runs there, not on ours.</p>
+</div>
+
+<div class="sheet">
+{% for t, say, kind, finding, why in (
+ ('0:00', 'By half past nine that morning, the wind in the Narrows had reached 42 miles an hour.', '', 'Source found', '<p><q>Two hours later, engineers clocked the wind at 42 miles per hour near the bridge’s east end.</q></p><p>Washington State DOT, <a href="https://wsdot.wa.gov/TNBHistory/collapse.htm">Collapse</a></p>'),
+ ('0:06', 'Minutes after it began to twist, the centre of the bridge fell into the water.', 'bad', 'Contradicted', '<p>The same page puts the first twisting at 10:03 and the fall of a 600-foot section at 11:02. That is an hour, not minutes.</p>'),
+ ('0:12', 'It had one victim: a dog called Tubby.', '', 'Source found', '<p><q>As the only victim of that great disaster, Tubby has earned a special place in the hearts of many.</q></p><p>Washington State DOT, <a href="https://www.wsdot.wa.gov/TNBhistory/tubby-trivia.htm">Tubby trivia</a></p>'),
+ ('0:16', 'Everyone in Tacoma had known it would fall.', 'warn', 'No source found', '<p>Cut it, or name who knew and how you know.</p>')) %}
+<div class="line"><span class="t">{{ t }}</span><p class="say">{% if kind == 'bad' %}<mark>{{ say }}</mark>{% else %}{{ say }}{% endif %}</p><div class="why {{ kind }}"><strong>{{ finding }}</strong>{{ why|safe }}</div></div>
+{% endfor %}
+<p class="dim sm">We wrote this example by hand to show the layout. The quotations and times come from the pages linked beside them.</p>
+</div>
+
+<section class="split" style="margin-top:44px">
+<h2>What stands behind a “source found”</h2>
+<div class="facts">
+<div><h3>The page was saved</h3><p>The studio fetches the source and keeps a dated copy, so the evidence stays if the page changes.</p></div>
+<div><h3>The words are really there</h3><p>The program compares each quoted passage with the saved copy. If the words are not in it, the quote is refused.</p></div>
+<div><h3>Gaps are shown</h3><p>A line with no source says so, and lists what was searched for. A line nobody has checked yet says that too.</p></div>
+<div><h3>Accusations are marked</h3><p>Claude marks lines that accuse a person or company, or make them look bad, so that a lawyer can read those first.</p></div>
+</div>
+</section>
+
+<section class="split">
+<h2>What it leaves to you</h2>
+<div class="prose">
+<p>Claude judges whether a passage supports your line, and it can be wrong. Read the passages under anything that would hurt if it were false.</p>
+<p>It cannot open pages behind a paywall, though you can upload the document yourself. It does not check pictures, music or rights, and it is not legal advice.</p>
+</div>
+</section>
+
+<section class="split">
+<h2>Haven’t written it yet?</h2>
+<div>
+<p class="lead">The same studio can take a film from a question to a script that has been through its own fact-check.</p>
+<ol class="steps">
+<li><p><strong>Research.</strong> Claude gathers sources and records claims with the passages behind them. You approve the research before anything is written.</p></li>
+<li><p><strong>Script.</strong> You choose the angle. Claude writes from the approved claims, and each factual line cites one.</p></li>
+<li><p><strong>Fact-check.</strong> A separate pass gives every sentence a verdict. Unsupported lines go back to the writer.</p></li>
+<li><p><strong>Delivery.</strong> Download the script as Word files, with its sources and evidence.</p></li>
+</ol>
+</div>
+</section>
+
+<section>
+<h2>Start with a script you already have.</h2>
+<p class="lead">{% if plans.free.checks %}The first check is free. After that, one{% else %}One{% endif %} check costs {{ money(plans.check) }}, or you can have {{ plans.studio.checks }} a month for {{ money(plans.studio) }}.</p>
+<div class="acts">{{ join('free', 'Check a script free') if plans.free.checks else join('check', 'Check a script') }}<a href="/start-here">How to start</a></div>
+</section>
+{% endblock %}

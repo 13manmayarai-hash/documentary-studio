@@ -16,6 +16,7 @@ import pytest
 
 from conftest import RD
 from test_web import CODE, GUEST, H, OWNER, PW, Claude, site  # noqa: F401
+from web import details
 
 pytestmark = pytest.mark.skipif(not os.environ.get("STUDIO_TEST_PG"), reason="set STUDIO_TEST_PG to test the hosted site")
 ANN, BOB, HOOK = "ann@example.com", "bob@example.com", "whsec_test"
@@ -126,6 +127,8 @@ def shop(site, monkeypatch):  # noqa: F811
                  "STRIPE_SECRET_KEY": "sk_test_x", "STRIPE_WEBHOOK_SECRET": HOOK,
                  "STRIPE_API_BASE": f"http://127.0.0.1:{b}"}.items():
         monkeypatch.setenv(k, v)
+    for k in details.ASK:
+        monkeypatch.setattr(details, k, "Given")
     yield site
     for x in servers:
         x.shutdown()
@@ -397,6 +400,7 @@ def test_a_lost_message_does_not_leave_a_plan_open_for_ever(shop):
 
 def test_real_payments_need_a_second_switch(shop, monkeypatch):
     from web import billing, plans
+    monkeypatch.setattr(plans, "PROPOSED", True)
     assert billing.mode() == "test"
     monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_live_x")
     assert billing.mode() is None
