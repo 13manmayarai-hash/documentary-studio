@@ -1,6 +1,7 @@
 """The studio on PostgreSQL. Files live in the database, because a hosted function has no lasting disk."""
 import os
 
+from studio import check
 from studio.core import DATA_TABLES, Studio, StudioError
 
 DB_VARS = ("DATABASE_URL_UNPOOLED", "POSTGRES_URL_NON_POOLING", "DATABASE_URL", "POSTGRES_URL")
@@ -48,7 +49,7 @@ class WebStudio(Studio):
     CREATE UNIQUE INDEX IF NOT EXISTS one_active_run ON runs(project) WHERE status IN ('STARTING','RUNNING','PAUSED');
     CREATE INDEX IF NOT EXISTS retrievals_source ON retrievals(project, source_id);
     CREATE INDEX IF NOT EXISTS log_project ON log(project, id);
-    """
+    """ + check.DDL
 
     def __init__(self, url=None):
         url = url or database_url()

@@ -250,6 +250,11 @@ def people(uid=None):
     return reply({"link": f"{request.host_url}join#{accounts.make_link(st, request.get_json().get('email'))}"})
 
 
+from . import check_pages  # noqa: E402  the pages for Script Check use what is defined above
+
+app.register_blueprint(check_pages.pages)
+
+
 def address():
     """For links in emails and for coming back from a payment. Never from the request where the site knows its own address:
     otherwise a forged Host header could send someone's password link to another site."""

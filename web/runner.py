@@ -36,11 +36,11 @@ def site_url():
 
 # ---------- what each agent is told
 
-def reference(role):
+def reference(role, only=None):
     """The record types this role writes. Built from the schema, so it cannot fall behind it."""
     out = []
     for name, k in KINDS.items():
-        if role not in k.add | k.update:
+        if role not in k.add | k.update or (only and name not in only):
             continue
         verb = " and ".join(v for v, who in (("add", k.add), ("update", k.update)) if role in who)
         out.append(f"\n**{name}** ({k.prefix}-001; you may {verb})")
