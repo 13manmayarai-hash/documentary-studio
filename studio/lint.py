@@ -13,7 +13,7 @@ _HEDGE = re.compile(r"\b(may|might|could|perhaps|possibl[ey]|probabl[ey]|likely|
                     r"seemed|suggests?|suggested|indicates?|reported|reportedly|reports?|according to|allege[ds]?|"
                     r"allegedly|claim(?:s|ed)?|said|says|testified|wrote|recalled|believed?|disputed?|contested|"
                     r"unclear|unknown|uncertain|unproven|no record|never established|don't know|do not know|"
-                    r"cannot (?:say|know|prove)|one (?:theory|explanation|account)|"
+                    r"(?:cannot|can't) (?:say|know|prove)|one (?:theory|explanation|account)|"
                     r"(?:some|several|other) (?:accounts|historians|witnesses|researchers))\b", re.I)
 ASSET = re.compile(r"VIS-\d+")
 BREATH = 30         # more words than this in one sentence are hard to say in one go
@@ -230,7 +230,7 @@ def lint_script(st, p):
                 if c["verification_status"] == "REFUTED":
                     flag("HARD", "REFUTED_CLAIM", f"Cites {c['id']}, which was refuted", sid)
             weak = [c["id"] for c in cs if c["classification"] != "FACT"]
-            if weak and not _HEDGE.search(text):
+            if weak and not _HEDGE.search(voice.straight(text)):
                 flag("WARN", "NEEDS_HEDGE", f"{', '.join(weak)} is not an established fact, but the sentence states "
                      "it as one", sid)
             known = set()

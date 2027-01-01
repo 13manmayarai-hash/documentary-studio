@@ -65,6 +65,37 @@ def test_averages_wait_for_a_real_sample():
     assert not {"HEAVY_SENTENCES", "FEW_SHORT_LINES"} & set(codes("\n".join(text.splitlines()[:-1])))
 
 
+def test_written_english_is_heard():
+    stiff = ["It is a long bridge.", "The council does not say why.", "There is no order.", "Nobody saw it.",
+             "He will not answer.", "They could not confirm it.", "That is one name."]
+    assert "SOUNDS_WRITTEN" in codes("\n".join(stiff))
+    assert "SOUNDS_WRITTEN" not in codes("\n".join(stiff[:4]))
+    # Curly apostrophes count, and a few full forms for weight are fine.
+    assert "SOUNDS_WRITTEN" not in codes("\n".join([*stiff, "It\u2019s shut.", "She didn\u2019t ask.", "They\u2019re gone."]))
+    # A source may speak as it likes, and "it is." cannot be shortened.
+    assert "SOUNDS_WRITTEN" not in codes("\n".join(['The note reads "it is not safe and it will not be".'] * 6))
+    assert "SOUNDS_WRITTEN" not in codes("\n".join(["Nobody knows where it is."] * 6))
+
+
+def test_sources_that_split_the_sentence():
+    split = ["The captain, they said, had signed it.", "So he, the clerk said, took the key.", "It was, he says, a gift."]
+    assert codes("\n".join(split))["SPLIT_BY_SOURCE"]["sentence_id"] == "SENT-001"
+    assert "SPLIT_BY_SOURCE" not in codes("\n".join(split[:2]))
+    assert "SPLIT_BY_SOURCE" not in codes("\n".join(["They said the captain had signed it.", "He left, she said."] * 3))
+
+
+def test_research_notes_are_not_narration():
+    assert codes("A bridge.\nNo paper read for this film gives a date.")["DESK_TALK"]["sentence_id"] == "SENT-002"
+    assert "DESK_TALK" not in codes("None of the papers we read gives a date.")
+
+
+def test_short_forms_do_not_change_what_counts_as_doubt():
+    from studio.lint import _HEDGE
+    for t in ("We can\u2019t know for sure.", "Historians don\u2019t know."):
+        assert _HEDGE.search(voice.straight(t))
+    assert not _HEDGE.search("He can't swim.")
+
+
 def test_stock_phrases_belong_to_the_narrator_not_the_source():
     assert voice.stock_phrases("You won\u2019t believe it.") == ["you won't believe"]
     assert voice.stock_phrases("The mayor said \u201cit changed everything\u201d that week.") == []
@@ -87,4 +118,5 @@ def test_the_writer_is_told_the_style():
     from web import runner
     from studio.schema import FC, RD
     assert "# NARRATION STYLE" in runner.system(SA)
+    assert "## WRITE IT AS SPEECH" in runner.system(SA)
     assert "# NARRATION STYLE" not in runner.system(RD) + runner.system(FC)
