@@ -208,11 +208,17 @@ class Studio:
         if bad or not fields:
             raise StudioError(f"Unknown or missing project fields: {', '.join(sorted(bad))}")
         fields = {k: str(v) for k, v in fields.items()}
+        if "title" in fields:  # the slug stays, so links and saved files keep working
+            fields["title"] = " ".join(fields["title"].split())
+            if not fields["title"]:
+                raise StudioError("A film needs a title")
+            if len(fields["title"]) > 200:
+                raise StudioError("A title can have at most 200 characters")
         self._numbers(fields)
         with self.tx():
             self.con.execute(f"UPDATE projects SET {','.join(k + '=?' for k in fields)} WHERE slug=?",
                              [*fields.values(), p])
-            self.log(p, role, "project.update", p, fields)
+            self.log(p, role, "project.rename" if set(fields) == {"title"} else "project.update", p, fields)
         return self.project(p)
 
     # ---------- files. The hosted site keeps them in the database instead

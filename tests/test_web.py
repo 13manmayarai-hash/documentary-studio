@@ -669,3 +669,19 @@ def test_pages_bring_their_own_typefaces(site):
         assert f.status_code == 200 and f.data[:4] == b"wOF2" and "max-age" in f.headers["Cache-Control"]
     for bad in ("nothing", "..%2F..%2Fui", "OFL-Literata.txt"):
         assert site.app.test_client().get(f"/fonts/{bad}.woff2").status_code == 404
+
+
+def test_a_film_can_be_renamed(site):
+    p = site.film()
+    url = f"/api/projects/{p}/brief"
+    site.post(url, {"title": "  The  Seat \n"})
+    film = next(f for f in site.get("/api/projects") if f["slug"] == p)   # the address of the film does not change
+    assert film["title"] == "The Seat"
+    for bad in ("", "   ", "x" * 201):
+        assert "title" in site.post(url, {"title": bad}, 400)["error"]
+    from web.store import WebStudio
+    st = WebStudio()
+    log = [r["action"] for r in st.q("SELECT action FROM log WHERE project=?", p)]
+    st.close()
+    assert log.count("project.rename") == 1 and "project.update" not in log
+    assert next(f for f in site.get("/api/projects") if f["slug"] == p)["title"] == "The Seat"
