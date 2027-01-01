@@ -90,7 +90,7 @@ To try it on your own computer, install `requirements.txt`, set `DATABASE_URL` a
 |---|---|---|
 | Research | You | The central question was investigated, contradictions are settled or explained, and the brief and timeline exist |
 | Angle | You | You choose one |
-| Writer self-audit | Story Architect | An outline exists, loops are resolved, and quotations are in the sources |
+| Writer self-audit | Story Architect | An outline exists, loops are resolved, plants are paid off, and quotations are in the sources |
 | Fact-check | Fact-Checker | Every sentence has a verdict and none is unsupported, incorrect or disputed |
 | Media rights | Fact-Checker | Every asset in use is cleared, or you accepted its risk |
 | Delivery | You | All of the above |

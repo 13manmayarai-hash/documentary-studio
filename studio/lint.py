@@ -1,25 +1,25 @@
 """Script parsing and the checks a machine can do reliably. Judgement stays with the fact-checker."""
 import re
 
-from . import textmatch
+from . import textmatch, voice
 
 # Cues a line may carry: "> shot: slow aerial push-in"
 CUES = ("visual", "shot", "camera", "text", "graphic", "map", "archival", "asset", "transition", "duration", "opens",
-        "closes")
+        "closes", "advances", "turn", "plants", "pays")
+# Of those, the ones that mark how the story is built. They are notes for the writer, not directions for the crew.
+MARKS = ("advances", "turn", "plants", "pays")
 _TAG = re.compile(r"\s*\[((?:CLM-\d+)(?:\s*,\s*CLM-\d+)*)\]\s*$")
 _HEDGE = re.compile(r"\b(may|might|could|perhaps|possibl[ey]|probabl[ey]|likely|unlikely|appears?|appeared|seems?|"
                     r"seemed|suggests?|suggested|indicates?|reported|reportedly|reports?|according to|allege[ds]?|"
                     r"allegedly|claim(?:s|ed)?|said|says|testified|wrote|recalled|believed?|disputed?|contested|"
                     r"unclear|unknown|uncertain|unproven|no record|never established|don't know|do not know|"
-                    r"cannot (?:say|know|prove)|one (?:theory|explanation|account)|"
+                    r"(?:cannot|can't) (?:say|know|prove)|one (?:theory|explanation|account)|"
                     r"(?:some|several|other) (?:accounts|historians|witnesses|researchers))\b", re.I)
-_CLICHES = ("little did they know", "little did he know", "little did she know", "in a world where", "buckle up",
-            "but here's the thing", "what happened next will", "you won't believe", "changed everything",
-            "changed the world forever", "let that sink in", "tapestry", "delve into", "shocked the world",
-            "the rest is history")
 ASSET = re.compile(r"VIS-\d+")
 BREATH = 30         # more words than this in one sentence are hard to say in one go
 QUIET = 60          # seconds of film that may pass with no question open
+LULL = 240          # seconds that may pass with nothing answered, advanced, turned or paid off
+CROWD = 4           # more open questions than this at once are hard to hold in mind
 _NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
 _QUOTE = re.compile(r"[\"\u201c]([^\"\u201c\u201d]{12,})[\"\u201d]")
 
@@ -33,7 +33,7 @@ def date_key(d, end=False):
 
 def parse_script(body):
     """One sentence per line under '## Section'. '[CLM-001]' at the end cites claims; '> key: value' is a cue."""
-    section, sents, cues, loops, order, bad = "Opening", [], [], [], [], []
+    section, sents, cues, loops, marks, order, bad = "Opening", [], [], [], [], [], []
     for raw in body.splitlines():
         line = raw.strip()
         if not line or line.startswith("<!--") or re.match(r"# ", line):
@@ -51,6 +51,11 @@ def parse_script(body):
             if k in ("opens", "closes"):
                 loops += [{"loop_id": x, "action": k, "section": section, "at": len(sents)}
                           for x in re.findall(r"LOOP-\d+", v)]
+            elif k in MARKS:
+                found = re.findall(r"LOOP-\d+", v) if k == "advances" else [v]
+                if not found:
+                    bad.append(line[:80])
+                marks += [{"mark": k, "value": x, "section": section, "at": len(sents)} for x in found]
             else:
                 cues.append({"section": section, "after": len(sents), "cue": k, "value": v})
             continue
@@ -62,7 +67,7 @@ def parse_script(body):
         if text:
             sents.append({"section": section, "text": text,
                           "claim_ids": re.findall(r"CLM-\d+", t.group(1)) if t else []})
-    return {"sections": order, "sentences": sents, "cues": cues, "loops": loops, "bad": bad}
+    return {"sections": order, "sentences": sents, "cues": cues, "loops": loops, "marks": marks, "bad": bad}
 
 
 def cut(parsed, wpm):
@@ -96,7 +101,8 @@ def cut(parsed, wpm):
         x = loops.setdefault(l["loop_id"], {"id": l["loop_id"], "opens": None, "closes": None})
         if x[l["action"]] is None:
             x[l["action"]] = starts[l["at"]]
-    return {"seconds": at, "sections": out, "loops": list(loops.values())}
+    marks = [{**m, "time": starts[m["at"]]} for m in parsed["marks"]]
+    return {"seconds": at, "sections": out, "loops": list(loops.values()), "marks": marks}
 
 
 def quiet_stretches(c):
@@ -113,6 +119,72 @@ def quiet_stretches(c):
 
 def clock(seconds):
     return f"{int(seconds // 60)}:{int(seconds % 60):02d}"
+
+
+def story_issues(parsed, c):
+    """(level, code, message) for how the story is built. A mark that contradicts the script is HARD, because it is an
+    error in the script's own notes. Anything about shape or pace is WARN: a good film may break the habit on purpose."""
+    out, marks, long = [], c["marks"], c["seconds"] > LULL
+    spans = {l["id"]: (l["opens"], l["closes"]) for l in c["loops"]
+             if l["opens"] is not None and l["closes"] is not None and l["closes"] > l["opens"]}
+    at = {(l["loop_id"], l["action"]): l["at"] for l in reversed(parsed["loops"])}     # the first of each counts
+    for m in marks:
+        if m["mark"] == "advances":
+            a, b = at.get((m["value"], "opens")), at.get((m["value"], "closes"))
+            if a is None or m["at"] < a or (b is not None and m["at"] > b):
+                out.append(("HARD", "LOOP_NOT_OPEN", f"At {clock(m['time'])} the script advances {m['value']}, which is "
+                            "not open there"))
+        if m["mark"] == "turn" and not any(s["claim_ids"] for s in parsed["sentences"][m["at"]:m["at"] + 3]):
+            out.append(("WARN", "TURN_WITHOUT_EVIDENCE", f"The turn at {clock(m['time'])} (\"{m['value'][:80]}\") cites no "
+                        "claim in its first three sentences. A turn has to come from the evidence"))
+
+    name = lambda m: textmatch.squash(m["value"]).strip(" .,!?\"'")
+    first = {k: {} for k in ("plants", "pays")}
+    for m in marks:
+        if m["mark"] in first:
+            first[m["mark"]].setdefault(name(m), m)
+    for n, m in first["plants"].items():
+        if n not in first["pays"]:
+            out.append(("HARD", "PLANT_NEVER_PAID", f"\"{m['value']}\" is planted at {clock(m['time'])} and never paid off. "
+                        "Use it, or remove the plant"))
+        elif first["pays"][n]["at"] <= m["at"]:
+            out.append(("HARD", "PAYOFF_BEFORE_PLANT", f"\"{m['value']}\" is paid off before it is planted"))
+    for n, m in first["pays"].items():
+        if n not in first["plants"]:
+            out.append(("HARD", "PAYOFF_NOT_PLANTED", f"\"{m['value']}\" is paid off at {clock(m['time'])}, but no "
+                        "'> plants:' line with the same words prepares it"))
+
+    # How many questions the viewer is holding. A question that closes where another opens is not counted twice.
+    crowd = max(((sum(a <= t < b for a, b in spans.values()), -t) for t, _ in spans.values()), default=(0, 0))
+    if crowd[0] > CROWD:
+        out.append(("WARN", "TOO_MANY_OPEN", f"{crowd[0]} questions are open at {clock(-crowd[1])}. Answer one before you "
+                    "open the next"))
+    ends = sorted(b for _, b in spans.values())
+    heap = next((t for t in ends if sum(t <= e <= t + 20 for e in ends) > 2), None)
+    if heap is not None:
+        out.append(("WARN", "ANSWERS_BUNCHED", f"Three or more questions are answered together around {clock(heap)}. Spread "
+                    "the answers, so that each one lands"))
+    if not long:
+        return out
+    if spans and max(b - a for a, b in spans.values()) < c["seconds"] / 2:
+        out.append(("WARN", "NO_THROUGH_LINE", "No question runs through at least half of the film. Give it one that opens "
+                    "early and is answered near the end"))
+    if not marks:
+        out.append(("WARN", "NO_STORY_MARKS", "The script does not mark where it turns, plants, pays off or advances a "
+                    "question, so its build cannot be checked"))
+        return out
+    for id, (a, b) in spans.items():
+        seen = sorted([a, b, *(m["time"] for m in marks if m["mark"] == "advances" and m["value"] == id)])
+        for x, y in zip(seen, seen[1:]):
+            if y - x > LULL:
+                out.append(("WARN", "LOOP_FORGOTTEN", f"The film leaves {id} alone from {clock(x)} to {clock(y)}. Return to it "
+                            "with something new, and mark that with '> advances:'"))
+    beats = sorted([0, c["seconds"], *ends, *(m["time"] for m in marks if m["mark"] != "plants")])
+    for x, y in zip(beats, beats[1:]):
+        if y - x > LULL:
+            out.append(("WARN", "FLAT_STRETCH", f"From {clock(x)} to {clock(y)} nothing is answered, advanced, turned or paid "
+                        "off"))
+    return out
 
 
 def _numbers(s):
@@ -138,6 +210,7 @@ def lint_script(st, p):
     attested = [textmatch.squash(e["excerpt"]) for x in ev.values() for e in x
                 if e["match_status"] == "HUMAN_ATTESTED"]
     seen = {}
+    out += voice.check(st.sentences(p))
     for x in st.sentences(p):
         sid, text, cs = x["id"], x["text"], [claims[c] for c in x["claim_ids"]]
         for q in _QUOTE.findall(text):
@@ -157,7 +230,7 @@ def lint_script(st, p):
                 if c["verification_status"] == "REFUTED":
                     flag("HARD", "REFUTED_CLAIM", f"Cites {c['id']}, which was refuted", sid)
             weak = [c["id"] for c in cs if c["classification"] != "FACT"]
-            if weak and not _HEDGE.search(text):
+            if weak and not _HEDGE.search(voice.straight(text)):
                 flag("WARN", "NEEDS_HEDGE", f"{', '.join(weak)} is not an established fact, but the sentence states "
                      "it as one", sid)
             known = set()
@@ -167,9 +240,8 @@ def lint_script(st, p):
             for n in sorted(_numbers(text) - known):
                 flag("WARN", "NUMBER_NOT_IN_EVIDENCE", f"{n} does not appear in the cited claims or excerpts", sid)
         low = text.casefold()
-        for c in _CLICHES:
-            if c in low:
-                flag("WARN", "CLICHE", f"Stock phrase: \"{c}\"", sid)
+        for c in voice.stock_phrases(text):
+            flag("WARN", "CLICHE", f"Stock phrase: \"{c}\"", sid)
         if len(text.split()) > BREATH:
             flag("WARN", "LONG_SENTENCE", f"{len(text.split())} words. Hard to say in one breath, so split it", sid)
         if low in seen:
@@ -204,6 +276,8 @@ def lint_script(st, p):
         for a, b in quiet_stretches(c):
             flag("WARN", "NO_OPEN_QUESTION", f"From {clock(a)} to {clock(b)} no question is open. Let the next one open "
                  "before the last one closes")
+    for level, code, msg in story_issues(parsed, c):
+        flag(level, code, msg)
     target = float(pr["duration_minutes"]) * 60
     if abs(c["seconds"] - target) > target * .15:
         flag("WARN", "OFF_LENGTH", f"Runs about {clock(c['seconds'])}, and the brief asks for {clock(target)}")

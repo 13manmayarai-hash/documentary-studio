@@ -14,7 +14,7 @@ from studio.core import ROOT, StudioError, now
 from studio.schema import FC, KINDS, RD, SA
 
 NAMES = {RD: "Research Director", SA: "Story Architect", FC: "Fact-Checker"}
-SPEC = {RD: ["RESEARCH_DIRECTOR"], SA: ["STORY_ARCHITECT", "STORYTELLING_MODULE"], FC: ["FACT_CHECKER"]}
+SPEC = {RD: ["RESEARCH_DIRECTOR"], SA: ["STORY_ARCHITECT", "STORYTELLING_MODULE", "NARRATION_STYLE"], FC: ["FACT_CHECKER"]}
 ACTIVE = ("STARTING", "RUNNING", "PAUSED")
 MAX_AUTO = 5            # script, check, fix, check, fix, check: after three checks a person looks at it
 MIN_CENTS = 50

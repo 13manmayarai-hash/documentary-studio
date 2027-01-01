@@ -65,6 +65,22 @@ def clean_narration(body):
     return "\n".join(out).strip() + "\n"
 
 
+def story_map(st, p):
+    """Every question, turn, plant and payoff in running order, with its estimated time."""
+    s = st.script(p)
+    if not s:
+        return "_No script yet._\n"
+    c = lint.cut(lint.parse_script(s["body"]), float(st.project(p)["words_per_minute"]))
+    asks = {l["id"]: l["opening_question"] for l in st.list(p, "loop", True)}
+    rows = [(l[k], n, f"Question {k}", f"{l['id']}: {asks.get(l['id'], '')}") for l in c["loops"]
+            for n, k in ((0, "opens"), (3, "closes")) if l[k] is not None]
+    does = {"advances": "Question advances", "turn": "Turn", "plants": "Plant", "pays": "Payoff"}
+    rows += [(m["time"], 1, does[m["mark"]], f"{m['value']}: {asks.get(m['value'], '')}" if m["mark"] == "advances"
+              else m["value"]) for m in c["marks"]]
+    return _table(["Time", "Beat", "What"], [[lint.clock(t), k, v] for t, _, k, v in sorted(rows)]) if rows else (
+        "_The script marks no story beats yet._\n")
+
+
 def visual_plan(st, p):
     s = st.script(p)
     if not s:
@@ -163,6 +179,7 @@ def build(st, p):
                                            f"Driving question: {a['driving_question']}\n\n"
                                            f"Approved by the user on {g['decided_at'][:10]}. {g['notes'] or ''}\n")
     F["06_STORY/story_loops.json"] = js([_pub("loop", r) for r in R["loop"]])
+    F["06_STORY/story_map.md"] = head + "## Story map\n\nTimes are estimated from the word count.\n\n" + story_map(st, p)
 
     for s in st.q("SELECT * FROM scripts WHERE project=? ORDER BY version", p):
         F[f"07_SCRIPT/draft_{s['version']:03d}.md"] = s["body"].rstrip() + "\n"
