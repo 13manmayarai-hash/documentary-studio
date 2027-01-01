@@ -74,7 +74,7 @@ def _ddl():
     """ + "\n".join(kinds)
 
 
-SCHEMA_VERSION = 2      # raise it when the tables change, so that a hosted database picks the change up
+SCHEMA_VERSION = 3      # raise it when the tables change, so that a hosted database picks the change up
 
 
 class Studio:

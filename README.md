@@ -45,6 +45,27 @@ The same studio can run on your own domain, with sign-in. The films, their evide
 
 The work counts towards your plan's usage limits, and no API key is needed. The writer and the fact-checker should not share a conversation: Claude Code starts a separate agent for the check, and elsewhere Claude asks you to open a new conversation. The site cannot see whether that happened. **Connect Claude** on the site also disconnects it.
 
+### Let customers sign up and pay
+
+All of this is off until you switch it on. Without it, only people you invite can join. **Account and plan** in the site's menu shows you what is on.
+
+| Name | Value |
+|---|---|
+| `MAIL_URL` | Your email provider's SMTP address: `smtps://user:password@host:465`, or `smtp://` with port 587. Percent-encode special characters in the password |
+| `MAIL_FROM` | The sender, such as `Documentary Studio <hello@example.com>`. Set up SPF and DKIM for its domain with your provider |
+| `SIGNUPS` | `open` lets strangers create an account. It needs working email |
+| `STRIPE_SECRET_KEY` | From Stripe. A key that starts with `sk_test_` gives test payments |
+| `STRIPE_WEBHOOK_SECRET` | From the webhook you add in Stripe for `https://your-site/stripe/webhook` |
+| `PAYMENTS` | `live` allows a live key. Also set `PROPOSED = False` in `web/plans.py` once the prices are decided |
+
+The webhook needs these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `charge.refunded` and `charge.dispute.created`.
+
+- **Plans** are in `web/plans.py`: names, prices, films, script checks and storage. Nothing has to be created in Stripe.
+- **Customers** work in their own Claude account. They can never start an agent on your API key.
+- **Refunds** are made in Stripe. A full refund of a single check takes the check back.
+- **Leaving.** Customers can delete a film or their whole account. It takes the files and the history with it, stops the subscription first, and cannot be undone.
+- **Before you charge anyone:** Vercel's Hobby plan is for non-commercial use, Supabase's free plan has no backups and stores 500 MB in total, and sales tax is not worked out for you.
+
 ### Start agents from the site
 
 With `ANTHROPIC_API_KEY` set, the site has a Start button and the agents run without you. Optional: `STUDIO_MODEL` and `STUDIO_EFFORT` change the Claude model and how hard it works.
@@ -54,7 +75,7 @@ What to know before you use it:
 - **Cost with an API key.** Every film has a spending limit, $25 unless you change it. The agents pause when they reach it, though the last step can go slightly over. Films made by people you invite are paid by your key, and only you can set a limit above $25.
 - **Where things run.** With an API key, the agents run on Anthropic's hosted agent service, which is in beta. It charges for the time an agent works as well as for tokens and searches, and keeps each run's history in your Claude account until you delete it. The films are in your database.
 - **What the agents can reach.** Web search, and one film. Each run gets its own key, which fixes the film and the role and stops working when the run ends. Agents started from the site have no shell and no files. In your own Claude they also have whatever else that conversation can use.
-- **What the owner can see.** The owner can open every film on the site. Other people see only their own.
+- **What the owner can see.** The owner can open the films of people they invited, but not those of customers who signed up themselves. Other people see only their own. Whoever runs the database can technically read all of it.
 - **Files** can be up to 40 MB each.
 
 To try it on your own computer, install `requirements.txt`, set `DATABASE_URL` and `SETUP_CODE`, and run `python3 app.py`. Claude Code on the same computer can connect to it. Agents started with an API key need a public address, so they start only on a deployed site.
