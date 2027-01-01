@@ -651,6 +651,15 @@ def test_a_film_with_the_users_own_claude(plan):
     assert not Claude.calls                                             # nothing went to the paid service
 
 
+def test_the_page_may_load_one_script_file_and_no_other(site):
+    visitor = site.app.test_client()
+    script = visitor.get("/recorder.js")
+    assert script.status_code == 200 and script.content_type.startswith("text/javascript")
+    rule = site.get("/").headers["Content-Security-Policy"].split("script-src ")[1].split(";")[0].split()
+    assert rule[0].startswith("'nonce-") and rule[1:] == ["localhost/recorder.js"]
+    assert "recorder.js" not in visitor.get("/").headers["Content-Security-Policy"]                  # the sign-in page needs none
+
+
 def test_pages_bring_their_own_typefaces(site):
     r = site.app.test_client().get("/")
     names = set(re.findall(r"/fonts/([a-z-]+)\.woff2", r.get_data(as_text=True)))
