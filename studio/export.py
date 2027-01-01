@@ -359,6 +359,7 @@ def view(st, p):
 
 
 FONTS = Path(__file__).parent / "fonts"
+RECORDER = Path(__file__).parent / "recorder.js"        # a browser only takes this part of the recorder from its own address
 # The extended files hold the letters of names such as "Łódź". A browser asks for them only when a page needs them.
 _EXT = "U+100-130,U+132-151,U+154-1DC,U+1E6-1FA,U+1FC-21B,U+1E00-1E9F,U+1EF2-1EF9"
 _FACES = (("Libre Franklin", "franklin", "100 900", None), ("Libre Franklin", "franklin-ext", "100 900", _EXT),

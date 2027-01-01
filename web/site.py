@@ -116,7 +116,8 @@ def html(name, start):
         "/*FONTS*/", export.font_css(linked=True)).replace("/*BOOT*/null", json.dumps(start).replace("<", "\\u003c"))
     r = Response(text.replace("<script>", f'<script nonce="{nonce}">', 1), content_type="text/html; charset=utf-8")
     r.headers["Content-Security-Policy"] = (
-        f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; font-src 'self'; "
+        f"default-src 'none'; script-src 'nonce-{nonce}'{f' {request.host}/recorder.js' if name == 'app' else ''}; "
+        "style-src 'unsafe-inline'; connect-src 'self'; img-src data:; media-src blob:; font-src 'self'; "
         "form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
     return r
 
@@ -153,6 +154,12 @@ def font(name):
         raise Status(404, "Not found")
     return Response(files[name].read_bytes(), content_type="font/woff2",
                     headers={"Cache-Control": "public, max-age=2592000"})
+
+
+@app.get("/recorder.js")
+def recorder():
+    return Response(export.RECORDER.read_bytes(), content_type="text/javascript; charset=utf-8",
+                    headers={"Cache-Control": "public, max-age=3600"})
 
 
 def sign_in(**more):

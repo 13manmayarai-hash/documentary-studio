@@ -111,6 +111,8 @@ def make(db, projects_dir, port, token=None):
                 if self.command == "GET" and parts == [""]:
                     return self.send(200, export.page({"token": token, **boot()}),
                                      "text/html; charset=utf-8")
+                if self.command == "GET" and parts == ["recorder.js"]:
+                    return self.send(200, export.RECORDER.read_bytes(), "text/javascript; charset=utf-8")
                 if parts[0] != "api":
                     return self.send(404, {"error": "Not found"})
                 body = {}
