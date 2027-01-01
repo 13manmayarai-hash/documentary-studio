@@ -12,6 +12,9 @@ AVERAGE = 18        # words per sentence, across the film
 FEW_SHORT = .08     # share of short sentences below which nothing lands
 OPENING = 20        # words the first sentence may have
 WORDS_PER_QUESTION = 150
+LONG_FORMS = 6      # "it is", "does not" and the like before the film sounds written
+SPOKEN = .25        # share of these that must be said the short way ("it's", "doesn't")
+SPLITS = 3          # sentences broken in the middle by ", he says,"
 
 STOCK = ("little did they know", "little did he know", "little did she know", "in a world where", "buckle up",
          "but here's the thing", "what happened next will", "you won't believe", "changed everything",
@@ -27,6 +30,12 @@ _SLOW = re.compile(r"(?:in this (?:documentary|video|film|episode)|welcome\b|hel
 _NOT_JUST = re.compile(r"\b(?:not|\w+n't) (?:just|only|merely|simply)\b", re.I)
 _MIND = re.compile(r"\b(?:he|she|they) (?:\w+ly )?(?:feels?|felt|fears?|feared|knows?|knew|reali[sz]e[sd]?|hopes?|hoped|"
                    r"wonders?|wondered|wants?|wanted|thinks?|thought)\b", re.I)
+_LONG = re.compile(r"\b(?:(?:is|are|was|were|do|does|did|has|have|had|could|would|should|will) not|cannot|"
+                   r"(?:it|that|there|he|she|they|we) (?:is|are|will))\b(?!\s*(?:[.,;:!?]|$))", re.I)
+_SHORT_FORM = re.compile(r"\b(?:\w+n't|(?:it|that|there|he|she|who|what)'(?:s|ll|d)|(?:they|we|you)'(?:re|ve|ll|d)|"
+                         r"i'(?:m|ve|ll|d))\b", re.I)
+_SPLIT = re.compile(r"\w, (?:[\w'-]+ ){1,3}(?:says?|said), \w", re.I)
+_DESK = re.compile(r"\b(?:read|seen|found|checked|consulted|reviewed) (?:for|by) this (?:film|documentary|video)\b", re.I)
 _QUOTED = re.compile(r"[\"\u201c][^\"\u201c\u201d]*[\"\u201d]")
 
 
@@ -101,6 +110,19 @@ def check(sentences):
         if not r["claims"] and _MIND.search(r["own"]):
             flag("MIND_READING", "Says what someone felt, wanted or knew, but cites no claim. Show what they did, or cite "
                  "the source that records it", r["id"])
+    long = sum(len(_LONG.findall(r["own"])) for r in rows)
+    spoken = sum(len(_SHORT_FORM.findall(r["own"])) for r in rows)
+    if long >= LONG_FORMS and spoken < (long + spoken) * SPOKEN:
+        flag("SOUNDS_WRITTEN", f"Uses forms such as \"it is\" and \"does not\" {long} times, and short ones such as "
+             f"\"it's\" and \"doesn't\" {spoken} times. Write most of them the way people say them")
+    split = [r for r in rows if _SPLIT.search(r["own"])]
+    if len(split) >= SPLITS:
+        flag("SPLIT_BY_SOURCE", f"{len(split)} sentences stop in the middle for \"he says\" or \"they said\". Name the "
+             "source first, then give what it says", split[0]["id"])
+    for r in rows:
+        if _DESK.search(r["own"]):
+            flag("DESK_TALK", "Talks like a research note. Say \"we\" for what the makers read, looked for or could not find",
+                 r["id"])
     twists = [r for r in rows if _NOT_JUST.search(r["own"])]
     if len(twists) >= 3:
         flag("REPEATED_TURN", f"\"Not just X, but Y\" is used {len(twists)} times. Say what it is", twists[2]["id"])

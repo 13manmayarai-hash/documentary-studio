@@ -8,6 +8,19 @@ The style never outranks the evidence. When a rule here would need a detail the 
 
 A calm narrator who has read the whole file and is telling one person what happened. Plain words, exact details, no excitement in the adjectives. The facts are strange enough. Let them do it.
 
+## WRITE IT AS SPEECH
+
+Correct English is not enough. The script is heard once, by someone who cannot go back a line.
+
+- Use the short forms people say: "it's", "didn't", "couldn't", "there's". Keep the full form only where the weight falls on it: "It did not open again." Quoted words stay exactly as the source has them.
+- Let sentences lean on each other with "but", "so", "because" and "and". A row of separate statements sounds like a list, even when each one is good. "So" and "because" claim a cause, so the evidence must show it.
+- Choose the word a friend would use: "turned around", not "came about"; "didn't step in", not "did not intervene". Keep the exact word where it carries the meaning, as "directed" or "alleged" may.
+- Check what the ear hears first. "A patrol ship with an order to stop" sounds as if the patrol ship must stop. Write "a patrol ship has ordered it to stop".
+- Say why a detail matters as you give it. "They told a reporter about a paper" leaves the listener waiting. "They said most of them had asked to leave" does not.
+
+Stiff: "The repair, the shopkeepers said, had not begun, and no paper read for this film gives a date for it."
+Natural: "The shopkeepers said the repair hadn't even started. We couldn't find a date for it in the council's papers."
+
 ## 1. OPEN INSIDE THE STORY
 
 - The first sentence puts a person, a place or an object in front of the viewer, and something is already happening or already wrong. No greeting, no history of the world, no "in this documentary".
@@ -30,7 +43,7 @@ The strong version is allowed only if a source puts the engineer there, counting
 ## 3. SHORT, THEN LONG, THEN SHORT
 
 - Most sentences run 8 to 18 words. A long one explains. A short one lands.
-- About one sentence in six has six words or fewer. Fragments are fine: "No minutes. No signature."
+- About one sentence in six has six words or fewer. Fragments are fine: "No minutes. No signature." Do not chop a sentence that runs naturally only to reach that share.
 - Put the short line after the detail it judges, never before. Its force comes from what the viewer has just heard.
 - Never leave six sentences in a row at the same length. Do not start four in a row with the same word.
 - Put the new or surprising word at the end of the sentence.
@@ -64,7 +77,10 @@ The strong version is allowed only if a source puts the engineer there, counting
 
 - Put the doubt in the sentence, briefly, and go on: "Who gave the order is not recorded."
 - Weigh it aloud when it matters: who says so, how they would know, what speaks against it. The viewer trusts a narrator who shows the working.
-- "We" is only for what the makers of this film did: "We asked the council. It did not reply." The database must show that it happened.
+- Name the source first, then tell its account in clear sentences. Do not break a sentence in the middle with "he said" or "they say" again and again.
+- One naming can carry the next line or two of the same account. Name the source again when it changes, and after any line that is not part of its account. Never let a claim drift loose and sound like a fact.
+- Give the doubt its own short sentence when it would crowd the fact: "The broadcaster showed the letter. It couldn't confirm the date."
+- "We" is for what the makers of this film did, looked for or could not find: "We asked the council. It didn't reply." "None of the papers we read gives a name." The database must show that it happened. Use it instead of "nothing read for this film says".
 
 ## 9. RESTRAINT
 
@@ -100,3 +116,5 @@ Read it as the narrator would, aloud in your head. Then check:
 3. Can you hear a short line land in every section?
 4. Is there a sentence that only sounds important? Cut it.
 5. Does each staged detail have a claim behind it?
+6. Would you say this line to a friend across a table? If not, say it aloud to one, and write down what you said.
+7. After the rewording, does every line still claim exactly what its source does, and no more?
