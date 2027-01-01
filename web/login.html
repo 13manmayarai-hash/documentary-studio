@@ -6,17 +6,17 @@
 <title>Documentary Studio</title>
 <style>
 /*FONTS*/
-:root{--bg:#fff;--ink:#171717;--dim:#62625d;--edge:#8b8b86;--soft:#f2f2f0;--on:#fff;--mark:#ffe45c;--bad:#b3261e}
-@media (prefers-color-scheme:dark){:root{--bg:#161616;--ink:#ecece9;--dim:#a5a59f;--edge:#77776f;--soft:#262625;--on:#161616;--mark:#f0cf3a;--bad:#ff9085}}
+:root{--bg:#fff;--ink:#181b22;--dim:#5a6070;--edge:#868d9c;--soft:#f3f5f9;--accent:#2446cf;--on:#fff;--mark:#ffe064;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#13151a;--ink:#eceef3;--dim:#a4abba;--edge:#767e8f;--soft:#1f232c;--accent:#9db1ff;--on:#10131b;--mark:#f0cf3a;--bad:#ff9085}}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;padding:clamp(40px,14vh,150px) clamp(22px,9vw,150px) 40px;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin","Franklin Gothic Medium","Helvetica Neue",Arial,sans-serif}
 h1{font-size:clamp(38px,6.4vw,76px);line-height:1;font-weight:800;letter-spacing:-.035em;margin:0 0 18px;max-width:12ch;text-wrap:balance}.long h1{font-size:clamp(30px,4vw,44px);max-width:18ch;line-height:1.08}
 p{margin:0 0 34px;font:19px/1.5 Literata,Charter,Georgia,serif;max-width:44ch}form{max-width:340px}
 label{display:block;font-size:14px;font-weight:550;margin:0 0 16px}
-input{display:block;width:100%;margin-top:5px;font:inherit;font-size:16px;font-weight:400;color:inherit;background:var(--bg);border:1px solid var(--edge);border-radius:4px;padding:9px 11px}
-button{font:inherit;font-weight:600;padding:10px 20px;border:1px solid var(--ink);border-radius:4px;background:var(--ink);color:var(--on);cursor:pointer;margin:6px 8px 0 0}button:hover{opacity:.86}
-#no{background:none;color:inherit;border-color:var(--edge)}button:disabled{opacity:.6}:focus-visible{outline:2px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 6px var(--mark)}
-button[aria-busy=true]::before{content:"";display:inline-block;width:13px;height:13px;margin-right:8px;vertical-align:-1px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:turn .8s linear infinite}
+input{display:block;width:100%;margin-top:5px;font:inherit;font-size:16px;font-weight:400;color:inherit;background:var(--bg);border:1px solid var(--edge);border-radius:8px;padding:10px 12px}
+button{font:inherit;font-weight:600;padding:10px 20px;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:var(--on);cursor:pointer;margin:6px 8px 0 0}button:hover{opacity:.86}
+#no{background:none;color:inherit;border-color:var(--edge)}button:disabled{opacity:.6}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button[aria-busy=true]::before{content:"";display:inline-block;width:15px;height:15px;margin-right:9px;vertical-align:-2.5px;border-radius:50%;border:2px solid color-mix(in srgb,currentColor 24%,transparent);border-top-color:currentColor;animation:turn .75s linear infinite}
 @keyframes turn{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important}}
 p.err{color:var(--bad);font:inherit;margin:14px 0 0;min-height:1.5em}
