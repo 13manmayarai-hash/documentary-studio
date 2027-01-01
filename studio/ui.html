@@ -25,7 +25,7 @@ input,select,textarea{width:100%;background:var(--bg);border:1px solid #868d9c;b
 label{display:block;font-size:14px;font-weight:550;margin:0 0 14px}label>*{margin-top:4px;font-weight:400}
 button.quiet{border-color:transparent;background:none;color:var(--dim)}button.quiet:hover{color:var(--ink);border-color:var(--line)}
 button[aria-busy=true]{opacity:1;color:var(--dim);background:var(--soft);border-color:var(--line)}
-button[aria-busy=true]::before,.reel{content:"";display:inline-block;width:12px;height:12px;margin-right:7px;vertical-align:-1px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:turn .8s linear infinite}
+button[aria-busy=true]::before,.reel{content:"";display:inline-block;width:15px;height:15px;margin-right:9px;vertical-align:-2.5px;border-radius:50%;border:2px solid color-mix(in srgb,currentColor 24%,transparent);border-top-color:currentColor;animation:turn .75s linear infinite}
 @keyframes turn{to{transform:rotate(1turn)}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
@@ -96,12 +96,25 @@ td.num{font-variant-numeric:tabular-nums}.cols{display:grid;grid-template-column
 details>summary.sm{cursor:pointer}
 
 .load{min-height:52vh;display:grid;place-content:center start;gap:18px}.load h2{font-size:30px;line-height:1.15;letter-spacing:-.02em;font-weight:750;max-width:20ch}.load p{max-width:52ch}.load button{justify-self:start}
-.load ul{list-style:none;padding:0;margin:0;color:var(--dim)}.load li.in{color:var(--ink)}.load li.in::after{content:", ready"}
-.leader{width:84px;height:84px}.leader *{fill:none;stroke:var(--line);stroke-width:1.5}.leader .hand{stroke:var(--ink);stroke-width:3;transform-origin:52px 52px;animation:turn 1.6s linear infinite}
-.agent{display:flex;gap:18px;align-items:center}.agent>svg{flex:none;width:64px;height:64px}.agent>div{flex:1;min-width:0}
-.agent svg *{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.agent svg .page{stroke:var(--dim);stroke-width:1.5}
-.agent .look{animation:look 3.2s ease-in-out infinite}@keyframes look{0%,100%{transform:translate(0,0)}35%{transform:translate(15px,7px)}70%{transform:translate(3px,19px)}}
-.agent .ink{stroke-dasharray:34;animation:ink 4.2s linear infinite}.agent .ink+.ink{animation-delay:.5s}.agent .ink+.ink+.ink{animation-delay:1s}@keyframes ink{0%{stroke-dashoffset:34}25%,85%{stroke-dashoffset:0;opacity:1}100%{opacity:0}}
+/* Opening a film: its title, and the shape of the page that is coming. */
+.ghost{--g:color-mix(in srgb,var(--line) 70%,var(--bg));animation:appear .25s .12s both}@keyframes appear{from{opacity:0}}
+.ghost i{display:block;border-radius:7px;background:linear-gradient(100deg,var(--g) 35%,var(--soft) 50%,var(--g) 65%) fixed;background-size:200vw 100%;animation:sheen 1.7s linear infinite}@keyframes sheen{from{background-position:150vw 0}to{background-position:-50vw 0}}
+.ghost .row{flex-wrap:nowrap;gap:16px;margin:0 0 22px;align-items:center}.ghost .row i:first-child{flex:none;width:34px;height:34px;border-radius:50%}
+/* Claude at work. Each scene loops without a jump, and its resting state is the finished one, for people who turn motion off. */
+.agent{display:flex;gap:26px;align-items:center}.agent>div{flex:1;min-width:0}.scene{flex:none;width:208px;height:144px;overflow:visible}
+.scene .card{fill:var(--panel);stroke:var(--line);stroke-width:1}.scene .cast{fill:#1a2a66;opacity:.1}.scene .bar{fill:var(--line)}.scene .said{fill:var(--onmark);opacity:.38}.scene .head{fill:var(--accent)}.scene .hit{fill:var(--mark)}.scene .tick{fill:var(--ok)}.scene .v{fill:none;stroke:var(--panel);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.scene .band{fill:var(--tint)}.scene .o{fill:var(--panel);stroke:var(--line);stroke-width:2}
+.scene .mv{animation:4.8s cubic-bezier(.45,0,.2,1) infinite}.scene .st{animation:7.2s cubic-bezier(.45,0,.2,1) infinite}.scene .grow{transform-box:fill-box;transform-origin:0 50%}.scene .pop{transform-box:fill-box;transform-origin:50% 50%}
+.front{animation-name:front!important}@keyframes front{0%,74%{transform:none;opacity:1}88%,100%{transform:translate(-46px,10px) rotate(-7deg);opacity:0}}
+.up1{transform:translate(8px,-8px)}.up2{transform:translate(16px,-16px)}.up1.mv{animation-name:up1}.up2.mv{animation-name:up2}.up3.mv{animation-name:up3}.up3{transform:translate(24px,-24px);opacity:0}
+@keyframes up1{0%,78%{transform:translate(8px,-8px)}94%,100%{transform:none}}@keyframes up2{0%,80%{transform:translate(16px,-16px)}96%,100%{transform:translate(8px,-8px)}}@keyframes up3{0%,82%{transform:translate(24px,-24px);opacity:0}98%,100%{transform:translate(16px,-16px);opacity:1}}
+.lens{transform:translate(118px,98px)}.lens.mv{animation-name:lens}@keyframes lens{0%,2%{transform:translate(118px,98px)}12%{transform:translate(52px,58px)}34%{transform:translate(122px,58px)}42%{transform:translate(52px,86px)}62%{transform:translate(102px,86px)}72%,100%{transform:translate(118px,98px)}}
+.hit1{animation-name:hit1!important}.hit2{animation-name:hit2!important}@keyframes hit1{0%,12%{transform:scaleX(0)}34%,100%{transform:none}}@keyframes hit2{0%,42%{transform:scaleX(0)}62%,100%{transform:none}}
+.roll.st{animation-name:roll}@keyframes roll{0%,24%{transform:none}33.3%,57.3%{transform:translateY(calc(var(--step)*-1))}66.6%,90.6%{transform:translateY(calc(var(--step)*-2))}100%{transform:translateY(calc(var(--step)*-3))}}
+.w1{animation-name:w1!important}.w2{animation-name:w2!important}.w3{animation-name:w3!important}@keyframes w1{0%{transform:scaleX(0)}22%,100%{transform:none}}@keyframes w2{0%,33.3%{transform:scaleX(0)}55.3%,100%{transform:none}}@keyframes w3{0%,66.6%{transform:scaleX(0)}88.6%,100%{transform:none}}
+.pen{transform:translate(125px,98px)}.pen.st{animation-name:pen}@keyframes pen{0%{transform:translate(41px,98px)}22%{transform:translate(87px,98px)}27%{transform:translate(78px,88px)}33.3%{transform:translate(41px,98px)}55.3%{transform:translate(145px,98px)}60%{transform:translate(110px,88px)}66.6%{transform:translate(41px,98px)}88.6%{transform:translate(125px,98px)}93%{transform:translate(96px,88px)}100%{transform:translate(41px,98px)}}
+.p1{animation-name:p1!important}.p2{animation-name:p2!important}.p3{animation-name:p3!important}@keyframes p1{0%,11%{transform:scale(0)}15%{transform:scale(1.18)}18%,100%{transform:none}}@keyframes p2{0%,44.3%{transform:scale(0)}48.3%{transform:scale(1.18)}51.3%,100%{transform:none}}@keyframes p3{0%,77.6%{transform:scale(0)}81.6%{transform:scale(1.18)}84.6%,100%{transform:none}}
+.scene .tie{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-dasharray:60;animation:tie 2.4s cubic-bezier(.45,0,.2,1) infinite}@keyframes tie{0%,4%{stroke-dashoffset:60;opacity:1}30%,62%{stroke-dashoffset:0;opacity:1}72%,100%{stroke-dashoffset:0;opacity:0}}
+@media(max-width:600px){.agent{display:block}.scene{display:block;width:190px;height:132px;margin:0 0 14px -18px}}
 .copy{display:flex;gap:10px;align-items:center;margin:10px 0 0}.copy code{flex:1;min-width:0;padding:8px 11px;background:var(--soft);font:15px/1.4 var(--type);overflow-wrap:anywhere}
 
 /* The script page: time in the left margin, sources in the right one, as in an annotated manuscript. */
@@ -124,7 +137,7 @@ dialog{width:min(620px,94vw);max-height:88vh;border:1px solid var(--line);border
 dialog h2{font-size:22px;letter-spacing:-.01em}dialog.wide{width:min(860px,94vw)}dialog::backdrop{background:#0009}dialog .act{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 ul,ol{margin:4px 0 8px;padding-left:20px}li{margin:4px 0;overflow-wrap:anywhere}
 .err{color:var(--bad);white-space:pre-wrap;font-size:14px;margin:12px 0 0}.err:empty{display:none}
-#toast,#work{position:fixed;bottom:24px;right:28px;background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:4px;max-width:min(560px,calc(100vw - 56px));z-index:20}#toast:empty,#work:empty,.doing:empty{display:none}.doing{color:var(--dim);font-size:14px;margin:12px 0 0}
+#toast,#work{position:fixed;bottom:24px;right:28px;background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:10px;box-shadow:0 8px 28px #0003;max-width:min(560px,calc(100vw - 56px));z-index:20}#toast:empty,#work:empty,.doing:empty{display:none}.doing{color:var(--dim);font-size:14px;margin:12px 0 0}
 svg text{font:13px var(--sans);fill:var(--ink)}
 @media(max-width:1180px){.desk{grid-template-columns:minmax(0,1fr)}.desk>aside{border-top:2px solid var(--line);padding-top:20px}.cols{grid-template-columns:minmax(0,1fr)}main{padding-left:32px;padding-right:32px}}
 @media(max-width:900px){main{padding:20px 18px 130px}section{scroll-margin-top:110px}.page h1{font-size:28px}.page>.for{font-size:16px}.page .head{align-items:center}.page .head>:first-child{flex:1 0 auto;min-width:0}.page .head button{padding:5px 10px;font-size:14px}
@@ -182,9 +195,8 @@ const named=i=>find(i)?`<button type="button" class="ref" data-ref="${i}">${esc(
 // What the studio is doing now. Every line names real work: nothing here is a made-up percentage.
 function work(t){const el=$('#dlg[open] .doing')||$('#work');clearTimeout(work.t);$('#work').textContent='';const d=$('#dlg .doing');if(d)d.textContent='';if(!t)return;
   $('#toast').textContent='';el.innerHTML=`<span class="reel"></span><span>${esc(t)}</span>`;work.t=setTimeout(()=>{if(el.lastChild)el.lastChild.textContent=t+'. Still working on it'},8000)}
-const LEADER='<svg class="leader" viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="48"/><circle cx="52" cy="52" r="38"/><path d="M52 0V104M0 52H104"/><path class="hand" d="M52 52V6"/></svg>';
-function opening(title,steps){$('#main').innerHTML=`<div class="load" role="status">${LEADER}<h2>${esc(title)}</h2><ul>${steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div>`}
-const arrived=n=>{const l=$('#main .load')?.querySelectorAll('li')[n];if(l)l.className='in'};
+function opening(title){const b=(w,h=14,x='')=>`<i style="width:${w};height:${h}px;${x}"></i>`;
+  $('#main').innerHTML=`<p class="sr" role="status">Opening ${esc(title||'your film')}</p><div class="ghost" aria-hidden="true">${title?`<h1 class="title">${esc(title)}</h1>`:b('min(420px,80%)',36,'margin-bottom:12px')}${b('min(300px,60%)',18,'margin:10px 0 34px')}${[120,86,104].map(w=>`<div class="row">${b('34px',34)}${b(w+'px')}</div>`).join('')}<div style="padding-left:50px;max-width:820px">${b('100%',150,'border-radius:12px;margin-bottom:22px')}</div>${[150,110].map(w=>`<div class="row">${b('34px',34)}${b(w+'px')}</div>`).join('')}</div>`}
 function stuck(e,slug){$('#main').innerHTML=`<div class="load"><h2>${slug?'This film did not open':'The studio did not open'}</h2><p class="err" role="alert">${esc(e.message)}</p><button class="main" data-again="${esc(slug||'')}">Try again</button></div>`}
 
 function toast(t){$('#toast').textContent=t;clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').textContent='',4500)}
@@ -196,9 +208,9 @@ async function api(path,body,raw){
 const pa=(p,b,raw)=>api(`projects/${encodeURIComponent(P)}${p?'/'+p:''}`,b,raw);
 async function load(slug,all){const me=load.n=(load.n||0)+1,fresh=slug&&slug!==V?.project.slug;if(slug&&slug!==P){DRAFT=null;F={}}P=slug||P;
   if(!P){ALL=all||await api('projects');return draw()}
-  if(fresh){const t=(all||ALL).find(x=>x.slug===P)?.title;opening(t?`Opening ${t}`:'Opening your film',['The film and its records',...(WEB?['What the agents are doing']:[])])}
-  const got=(x,n)=>x.then(r=>{if(me===load.n&&fresh)arrived(n);return r});let v,a,l,c;
-  try{[v,a,l,c]=await Promise.all([got(pa(''),0),WEB?got(pa('agents'),1):null,all||api('projects'),WEB&&!WEB.agents?api('connection'):null])}catch(e){if(fresh&&me===load.n)stuck(e,P);throw e}
+  if(fresh){const t=(all||ALL).find(x=>x.slug===P)?.title;opening(t)}
+  let v,a,l,c;
+  try{[v,a,l,c]=await Promise.all([pa(''),WEB?pa('agents'):null,all||api('projects'),WEB&&!WEB.agents?api('connection'):null])}catch(e){if(fresh&&me===load.n)stuck(e,P);throw e}
   if(me!==load.n)return;V=v;A=a;ALL=l;CONN=c;if(busy())WAIT=null;if(WEB)watch();try{localStorage.studio=P;localStorage.studioTitle=V.project.title}catch{}draw();if(fresh&&TAB==='Overview'&&!kept.get('studioTour'))tour()}
 async function act(fn,done,doing){const b=act.b;act.b=null;if(b){b.disabled=true;b.setAttribute('aria-busy','true')}if(doing)work(doing);
   try{const r=await fn();await load();work();toast(r&&r.error?r.error:r&&r.message||done);return true}
@@ -235,13 +247,19 @@ const usd=c=>'$'+(c/100).toFixed(2);
 const DID={'source.retrieved':'fetched','source.fetch_failed':'could not open','script.write':'saved the script, ',audit:'checked line ','doc.write':'wrote the document ','evidence.add':'quoted a source: ','change.propose':'asked you about a change, ','change.decide':'decided on ','project.update':'edited the brief','project.create':'started the film','run.start':'started ','run.stop':'stopped ','gate.reopened':'reopened ','gate.decide':'decided on ','limit.set':'changed the spending limit'};
 function did(l){const[k,v]=l.action.split('.'),t=/^(brief|project|limit)/.test(l.action)?'':GN[l.target]||(find(l.target)?called(l.target,90):/^[a-z_]+$/.test(l.target||'')?words(l.target).toLowerCase():l.target||'');
   const verb=DID[l.action]??({add:'added',update:'updated',withdraw:'withdrew',attest:'vouched for'}[v]?`${({add:'added',update:'updated',withdraw:'withdrew',attest:'vouched for'})[v]} the ${k} `:words(l.action.replace(/\./g,' ')).toLowerCase()+' ');return`${verb.trimEnd()} ${t}`.trim()}
-const AT={research_director:['Reading and checking sources','<path class="page" d="M12 8h30v44H12zM19 18h16M19 26h16M19 34h10"/><g class="look"><circle cx="28" cy="24" r="8"/><path d="M34 30l7 7"/></g>'],
- story_architect:['Working on the script','<path class="page" d="M10 8h44v48H10z"/><path class="ink" d="M17 21h30"/><path class="ink" d="M17 32h30"/><path class="ink" d="M17 43h20"/>'],
- fact_checker:['Checking against the sources','<path class="page" d="M10 8h44v48H10zM30 21h16M30 33h16M30 45h16"/><path class="ink" d="M16 21l3 3 6-7"/><path class="ink" d="M16 33l3 3 6-7"/><path class="ink" d="M16 45l3 3 6-7"/>']};
+// The three scenes: a source being read and marked, a script being written, and its lines being matched to a source.
+const AT=(()=>{const r=(x,y,w,h,c,rx=h/2)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" class="${c}"/>`;
+  const page=c=>`<g class="${c}">${r(37,33,106,98,'cast',9)}${r(36,28,106,98,'card',9)}${r(50,42,36,7,'head')}${[56,70,84,98].map((y,i)=>r(50,y,[76,64,54,70][i],6,'bar')).join('')}`;
+  const sheet=(id,w,x)=>`<clipPath id="${id}">${r(20,10,w,120,'',10)}</clipPath>${r(21,15,w,120,'cast',10)}${r(20,10,w,120,'card',10)}<g clip-path="url(#${id})">${x}</g>`;
+  const W=[['head',46],['bar',104],['bar',84]],C=[62,48,56];
+  const tick=(y,c)=>`<g class="pop ${c}"><circle cx="40" cy="${y}" r="9" class="tick"/><path class="v" d="M36 ${y+.5}l3 3 5.5-6"/></g>`;
+  return{research_director:['Reading and checking sources',['up3 mv','up2 mv','up1 mv','front mv'].map(page).map((x,i)=>x+(i===3?r(48,54,80,10,'hit grow mv hit1',3)+r(50,56,76,6,'said grow mv hit1')+r(48,82,58,10,'hit grow mv hit2',3)+r(50,84,54,6,'said grow mv hit2'):'')+'</g>').join('')+`<g class="lens mv"><path d="M11 11L25 25" fill="none" stroke="var(--ink)" stroke-width="7" stroke-linecap="round"/><circle r="15" fill="var(--panel)" fill-opacity=".45" stroke="var(--accent)" stroke-width="4"/><path d="M-8 -3a9 9 0 0 1 6 -6" fill="none" stroke="var(--panel)" stroke-width="2.5" stroke-linecap="round"/></g>`],
+   story_architect:['Working on the script',sheet('sheetw',148,`<g class="roll st" style="--step:22px">${[0,1,2,3,4,5].map(i=>r(40,26+i*22,W[i%3][1],8,W[i%3][0]+(i>2?` grow st w${i-2}`:''))).join('')}</g>`)+`<g class="pen st"><path d="M0 0l5 -15 27 -27a5 5 0 0 1 7 0l3 3a5 5 0 0 1 0 7l-27 27z" fill="var(--mark)"/><path d="M0 0l5 -15 10 10z" fill="var(--ink)"/><path d="M27 -37l10 10 5 -5a5 5 0 0 0 0 -7l-3 -3a5 5 0 0 0 -7 0z" fill="var(--accent)"/></g>`],
+   fact_checker:['Checking against the sources',sheet('sheetc',112,r(26,54,100,32,'band',8)+`<g class="roll st" style="--step:36px">${[0,1,2,3,4,5,6].map(i=>{const y=34+i*36;return`<circle cx="40" cy="${y}" r="8" class="o"/>${i<4?tick(y,i?`st p${i}`:''):''}${r(57,y-7,C[i%3],6,'bar')}${r(57,y+3,C[(i+1)%3]-14,6,'bar')}`}).join('')}</g>`)+`<path class="tie" d="M128 70C140 70 138 62 152 62"/>${r(155,39,46,62,'cast',7)}${r(154,35,46,62,'card',7)}${r(161,43,20,5,'head')}${r(160,56,34,12,'hit',3)}${r(163,60,28,4,'said')}${r(161,74,30,4,'bar')}${r(161,83,24,4,'bar')}`]}})();
 function agents(){if(!A)return'';const[r,...old]=A.runs,on=r&&['STARTING','RUNNING','PAUSED'].includes(r.status);if(!r&&!WEB.agents)return'';
   const line=x=>`<div class="row"><strong>${WHOM[x.role]}</strong><span class="chip ${RT[x.status]}">${RUN[x.status]}</span><span class="sm dim">started ${ago(x.started_at)}${x.linked?'':', '+usd(x.cents)}</span></div>`;
   const rep=x=>x.report?`<pre style="margin-top:6px">${esc(x.report)}</pre>`:'';
-  const live=busy()?`<div class="need calm"><div class="agent"><svg viewBox="0 0 64 64" aria-hidden="true">${AT[r.role][1]}</svg><div><h2>${AT[r.role][0]}</h2><p>${r.linked?'Claude is working in your chat. Leave that chat open.':'You can close this page while it works.'} What it saves shows up here.</p>${A.last?`<p class="sm">Last saved step, ${ago(A.last.at)}: ${esc(did(A.last))}</p>`:''}</div></div></div>`:'';
+  const live=busy()?`<div class="need calm"><div class="agent"><svg class="scene" viewBox="4 0 208 144" aria-hidden="true">${AT[r.role][1]}</svg><div><h2>${AT[r.role][0]}</h2><p>${r.linked?'Claude is working in your chat. Leave that chat open.':'You can close this page while it works.'} What it saves shows up here.</p>${A.last?`<p class="sm">Last saved step, ${ago(A.last.at)}: ${esc(did(A.last))}</p>`:''}</div></div></div>`:'';
   return live+(r&&!busy()?`<div style="margin-top:14px">${line(r)}${r.note?`<p class="sm" style="margin:4px 0 0">${refs(r.note)}</p>`:''}${r.report?more('Read what Claude reported',rep(r)):''}</div>`:'')+
   `<div class="row" style="margin-top:8px">${on?'<button class="small" data-stop>Stop</button>':''}${WEB.agents?`${on||A.next?'':'<button class="small" data-run>Start an agent</button>'}<span class="sm dim">${usd(A.spent)} of ${usd(A.limit)} used</span><button class="small quiet" data-limit>Change limit</button>`:''}</div>`+
   (old.length?more(`Earlier work (${old.length})`,`<div class="rows">${old.map(x=>`<div>${line(x)}${x.note?`<p class="sm">${esc(x.note)}</p>`:''}${rep(x)}</div>`).join('')}</div>`):'')}
@@ -541,7 +559,7 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='first')return;e.p
 document.addEventListener('change',e=>{if(e.target.id==='proj'){load(e.target.value).catch(()=>{})}else if(e.target.dataset.filter!==undefined){F[e.target.dataset.filter]=e.target.value;draw()}});
 document.addEventListener('input',e=>{if(e.target.id==='ed')DRAFT=e.target.value;else if(e.target.dataset.q){const k=e.target.dataset.q,at=e.target.selectionStart;F[k]=e.target.value;draw();const n=$(`[data-q="${k}"]`);n.focus();n.setSelectionRange(at,at)}});
 function start(){let s,t;try{s=localStorage.studio;t=localStorage.studioTitle}catch{}
-  opening(s&&t?`Opening ${t}`:'Opening your studio',['Your films']);
+  opening(s&&t);
   return api('projects').then(a=>{const p=a.find(x=>x.slug===s)||a.at(-1);ALL=a;if(p)return load(p.slug,a).catch(()=>{});P=null;draw()}).catch(e=>stuck(e))}
 TAB=fromHash();if(RO)draw();else start();
 </script>
