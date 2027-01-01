@@ -93,6 +93,7 @@ Write natural spoken narration.
 
 Use:
 
+- Words and short forms people say aloud.
 - Clear explanations.
 - Strong narrative progression.
 - Specific details.
@@ -115,6 +116,7 @@ Avoid:
 - Fake dialogue.
 - Invented scenes.
 - Artificially delayed answers.
+- Report language read aloud.
 
 ## STAGE 7 — VISUAL DIRECTION
 
