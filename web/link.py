@@ -261,11 +261,11 @@ HELP = ("Documentary Studio makes evidence-first documentaries. Use list_films o
 
 
 def catalogue():
-    out = [{"name": n, "description": d, "inputSchema": s} for n, (d, s, _) in OWN.items()]
+    out = [tools.annotate({"name": n, "description": d, "inputSchema": s}) for n, (d, s, _) in OWN.items()]
     for n, (roles, d, s, _) in tools.TOOLS.items():
         s = {**s, "properties": {"job": S, **s["properties"]}, "required": ["job", *s["required"]]}
         who_ = "" if len(roles) == 3 else f" ({' and '.join(runner.NAMES[r] for r in roles)} only.)"
-        out.append({"name": "finish_work" if n == "finish" else n, "description": d + who_, "inputSchema": s})
+        out.append(tools.annotate({"name": "finish_work" if n == "finish" else n, "description": d + who_, "inputSchema": s}))
     return out + checks.catalogue()
 
 

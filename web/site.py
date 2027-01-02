@@ -447,6 +447,10 @@ def mcp():
         return r
     if request.method != "POST":
         return reply({"error": "Use POST"}, 405)
+    asked = request.headers.get("MCP-Protocol-Version")
+    if asked and asked not in tools.VERSIONS:      # the protocol says to refuse a version the server does not speak
+        return reply({"jsonrpc": "2.0", "id": None, "error": {
+            "code": -32600, "message": f"Unsupported MCP-Protocol-Version {asked}. Supported: {', '.join(tools.VERSIONS)}"}}, 400)
     if run:
         way = (lambda: tools.catalogue(run), lambda n, a: tools.call(st, run, n, a))
     else:
