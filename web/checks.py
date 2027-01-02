@@ -134,8 +134,8 @@ SHARED = ("list_records", "add_records", "update_record", "withdraw_record", "fe
 
 
 def catalogue():
-    return [{"name": n, "description": d + " (Script checks only.)",
-             "inputSchema": {**s, "properties": {"job": S, **s["properties"]}, "required": ["job", *s["required"]]}}
+    return [tools.annotate({"name": n, "description": d + " (Script checks only.)",
+             "inputSchema": {**s, "properties": {"job": S, **s["properties"]}, "required": ["job", *s["required"]]}})
             for n, (d, s, _) in TOOLS.items()]
 
 

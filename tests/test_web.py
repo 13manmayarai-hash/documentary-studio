@@ -685,3 +685,17 @@ def test_a_film_can_be_renamed(site):
     st.close()
     assert log.count("project.rename") == 1 and "project.update" not in log
     assert next(f for f in site.get("/api/projects") if f["slug"] == p)["title"] == "The Seat"
+
+
+
+def test_an_unknown_protocol_version_is_refused(site):
+    p = site.film()
+    key = site.start(p, RD)
+    c = site.app.test_client()
+    body = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+    r = c.post("/mcp", json=body, headers={"Authorization": f"Bearer {key}", "MCP-Protocol-Version": "1999-01-01"})
+    assert r.status_code == 400 and "1999-01-01" in r.get_json()["error"]["message"]
+    r = c.post("/mcp", json=body, headers={"Authorization": f"Bearer {key}", "MCP-Protocol-Version": "2025-06-18"})
+    assert r.status_code == 200
+    listed = site.rpc(key, "tools/list")["result"]["tools"]
+    assert all(t["title"] and "readOnlyHint" in t["annotations"] for t in listed)

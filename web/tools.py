@@ -2,7 +2,7 @@
 run fixes the film and the role, so an agent cannot act as anyone else or reach another film."""
 import json
 
-from studio import coverage, textmatch
+from studio import __version__, coverage, textmatch
 from studio.core import StudioError
 from studio.schema import DOCS, FC, GATES, KINDS, RD, SA
 
@@ -170,8 +170,39 @@ TOOLS = {
 }
 
 
+# How each tool behaves, so a client can show a readable name and knows which calls only read (and need no
+# confirmation) and which change or retire work. READ: reads this studio only. WRITE: adds or changes records, with
+# history kept. RETIRE: takes something out of use or decides a gate. WEB: reaches outside the studio.
+READ, WRITE, RETIRE, WEB = "read", "write", "retire", "web"
+HINTS = {
+    "film": ("Read the film's brief", READ), "status": ("See what blocks the current step", READ),
+    "coverage": ("See what the research covers", READ), "list_records": ("Read records", READ),
+    "read_source": ("Read a saved source", READ), "check_quote": ("Check a quote against its source", READ),
+    "get_document": ("Read a working document", READ), "get_script": ("Read the script", READ),
+    "add_records": ("Add records", WRITE), "update_record": ("Change a record", WRITE),
+    "withdraw_record": ("Withdraw a record", RETIRE), "fetch_source": ("Retrieve and save a source", WEB),
+    "put_document": ("Write a working document", WRITE), "put_script": ("Save a new script version", WRITE),
+    "audit_sentences": ("Record fact-check verdicts", WRITE), "decide_gate": ("Decide a step", RETIRE),
+    "finish": ("Finish and hand over", WRITE), "finish_work": ("Finish and hand over", WRITE),
+    "list_films": ("List your films", READ), "create_film": ("Start a new film", WRITE),
+    "begin_work": ("Take the next job on a film", WRITE),
+    "list_script_checks": ("List your script checks", READ), "create_script_check": ("Start a script check", WRITE),
+    "begin_script_check": ("Take a script check job", WRITE), "get_lines": ("Read the script's lines", READ),
+    "record_findings": ("Record script check findings", WRITE),
+}
+
+
+def annotate(tool):
+    """Add the display title and behaviour hints of the Model Context Protocol to one tool entry."""
+    title, kind = HINTS[tool["name"]]
+    return {**tool, "title": title, "annotations": {
+        "title": title, "readOnlyHint": kind == READ, "destructiveHint": kind == RETIRE,
+        "idempotentHint": kind in (READ, WEB), "openWorldHint": kind == WEB}}
+
+
 def catalogue(run):
-    return [{"name": n, "description": d, "inputSchema": s} for n, (roles, d, s, _) in TOOLS.items() if run["role"] in roles]
+    return [annotate({"name": n, "description": d, "inputSchema": s}) for n, (roles, d, s, _) in TOOLS.items()
+            if run["role"] in roles]
 
 
 def problem(schema, v, at=""):
@@ -229,7 +260,7 @@ def handle(msg, listed, called, guide=None):
     if method == "initialize":
         asked = params.get("protocolVersion")
         out = {"protocolVersion": asked if asked in VERSIONS else VERSIONS[0], "capabilities": {"tools": {}},
-               "serverInfo": {"name": "documentary-studio", "version": "2.2"}}
+               "serverInfo": {"name": "documentary-studio", "title": "Documentary Studio", "version": __version__}}
         if guide:
             out["instructions"] = guide
     elif method == "ping":
@@ -239,6 +270,13 @@ def handle(msg, listed, called, guide=None):
     elif method == "tools/call":
         text, bad = called(params.get("name"), params.get("arguments") or {})
         out = {"content": [{"type": "text", "text": text}], "isError": bad}
+        if not bad:                     # the same result as data, so a client need not parse the text
+            try:
+                data = json.loads(text)
+            except (TypeError, ValueError):
+                data = None
+            if isinstance(data, dict):
+                out["structuredContent"] = data
     else:
         return {"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32601, "message": f"Unknown method {method}"}}
     return {"jsonrpc": "2.0", "id": msg["id"], "result": out}
